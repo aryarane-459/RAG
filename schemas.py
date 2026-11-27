@@ -14,9 +14,16 @@ class GrantAccessRequest(BaseModel):
     pdf_id: int
     uid: int
 
+
+class GrantAccessByEmailRequest(BaseModel):
+    email: EmailStr
+    pdf_id: int
+
+
 class AskRequest(BaseModel):
     pdf_id: int | None = None
     question: str
+    database_id: str | None = None
 
 class AssigRoleRequest(BaseModel):
     uid:int
@@ -48,3 +55,17 @@ class AskDatabaseResponse(BaseModel):
     sql_query: str
     results: List[dict] = Field(default_factory=list)
     answer: str
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+class VerifyResetOTPRequest(BaseModel):
+    email: EmailStr
+    otp: str = Field(pattern=r"^\d{6}$")
+
+class ResetPasswordRequest(BaseModel):
+    email: EmailStr
+    reset_token: str = Field(min_length=10)
+    new_password: str = Field(min_length=6, max_length=72)
+    confirm_password: str = Field(min_length=6, max_length=72)
+

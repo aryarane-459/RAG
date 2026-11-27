@@ -37,19 +37,22 @@ qdrant = QdrantClient(url=QDRANT_URL)
 def setup_collection():
     """Create the Qdrant collection if it does not exist."""
 
-    if not qdrant.collection_exists(
-        collection_name=COLLECTION_NAME
-    ):
-        qdrant.create_collection(
-            collection_name=COLLECTION_NAME,
-            vectors_config=VectorParams(
-                size=VECTOR_SIZE,
-                distance=Distance.COSINE,
-            ),
-        )
-        print(f"Created Qdrant collection: {COLLECTION_NAME}")
-    else:
-        print(f"Using Qdrant collection: {COLLECTION_NAME}")
+    try:
+        if not qdrant.collection_exists(
+            collection_name=COLLECTION_NAME
+        ):
+            qdrant.create_collection(
+                collection_name=COLLECTION_NAME,
+                vectors_config=VectorParams(
+                    size=VECTOR_SIZE,
+                    distance=Distance.COSINE,
+                ),
+            )
+            print(f"Created Qdrant collection: {COLLECTION_NAME}")
+        else:
+            print(f"Using Qdrant collection: {COLLECTION_NAME}")
+    except Exception as e:
+        print(f"[Qdrant Warning] Unable to connect to Qdrant at {QDRANT_URL}: {e}")
 
 
 

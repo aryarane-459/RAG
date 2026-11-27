@@ -14,47 +14,56 @@
 <body>
     <div class="app-container">
         <!-- Left sidebar -->
-        <aside class="sidebar">
+        <aside class="sidebar" id="appSidebar" style="display: none;">
             <div class="brand">
                 <div class="brand-icon">D</div>
                 <span>DocuMind</span>
             </div>
 
-            <div class="sidebar-heading">ADMINISTRATION</div>
+            <div class="sidebar-heading" id="sidebarHeading">WORKSPACE</div>
 
             <nav class="sidebar-nav">
-                <button class="nav-item active" data-page="create-user">
-                    <span class="nav-icon">▤</span>
-                    <span>User login</span>
+                <!-- User & General navigation -->
+                <button class="nav-item active" data-page="workspace" id="navWorkspace">
+                    <span class="nav-icon">📄</span>
+                    <span>Workspace</span>
                 </button>
                 
-                <button class="nav-item" data-page="databases">
-                <span class="nav-icon">▤</span>
-                <span>Databases</span>
-            </button>
-
-                <button class="nav-item" data-page="assign-role">
-                    <span class="nav-icon">♙</span>
-                    <span>Grant access </span>
+                <!-- Admin-only navigation -->
+                <button class="nav-item admin-only" data-page="databases" id="navDatabases" style="display: none;">
+                    <span class="nav-icon">🗄️</span>
+                    <span>Databases</span>
                 </button>
 
-                <button class="nav-item" data-page="user-logins">
-                    <span class="nav-icon">+</span>
-                    <span>Create users</span>
+                <button class="nav-item admin-only" data-page="grant-access" id="navGrantAccess" style="display: none;">
+                    <span class="nav-icon">🔑</span>
+                    <span>Grant Access</span>
+                </button>
+
+                <button class="nav-item admin-only" data-page="create-users" id="navCreateUsers" style="display: none;">
+                    <span class="nav-icon">👤</span>
+                    <span>Create Users</span>
                 </button>
             </nav>
 
+            <div class="sidebar-logout-container" style="padding: 10px 8px; margin-top: auto;">
+                <button class="nav-item logout-btn" id="sidebarLogout" style="width: 100%; border: none; background: rgba(220, 38, 38, 0.15); color: #fca5a5; cursor: pointer; text-align: left;">
+                    <span class="nav-icon">⏻</span>
+                    <span>Logout</span>
+                </button>
+            </div>
+
             <div class="sidebar-footer">
                 <div class="status-dot"></div>
-                <span>Document RAG Platform</span>
+                <span id="sidebarFooterRole">Document Platform</span>
             </div>
         </aside>
 
         <main class="main-content">
 
-            <header class="topbar">
-                <div class="breadcrumb">
-                    Workspace <span>/</span> Login
+            <header class="topbar" id="appTopbar" style="display: none;">
+                <div class="breadcrumb" id="topbarBreadcrumb">
+                    DocuMind <span>/</span> Workspace
                 </div>
 
                 <div class="profile-area">
@@ -67,8 +76,9 @@
                     </button>
 
                     <div class="profile-menu" id="profileMenu" hidden>
-                        <p>Not signed in</p>
+                        <p id="profileUserText" style="font-weight: 600; font-size: 13px; margin-bottom: 8px;">Not signed in</p>
                         <button type="button" id="profileLogin">Sign in</button>
+                        <button type="button" id="profileLogout" style="display: none; width: 100%; padding: 8px 12px; background: #fee2e2; color: #dc2626; border: 1px solid #fca5a5; border-radius: 6px; cursor: pointer; font-weight: 600;">Logout</button>
                     </div>
                 </div>
             </header>
@@ -261,77 +271,116 @@
                 </div>
             </section>
 
-<section id="workspaceSection" style="display: none; padding: 30px;">
+<section id="workspaceSection" style="display: none;">
 
-    <div class="login-card">
-        <h2>Upload PDF Documents</h2>
+    <!-- Upload Documents Card (Collapsible for Clean Q&A Space) -->
+    <details class="workspace-upload-details">
+        <summary class="workspace-upload-summary">
+            <span class="upload-summary-left">
+                <span class="upload-icon">📁</span>
+                <strong>Upload PDF Documents</strong>
+            </span>
+            <span class="upload-summary-hint">Upload new PDFs to workspace ▾</span>
+        </summary>
+        <div class="workspace-upload-card">
+            <p>Select one or more PDF files to add them to your document workspace.</p>
 
-        <p>Select one or more PDF files to add them to your document workspace.</p>
+            <form id="uploadForm">
+                <div class="form-group">
+                    <input
+                        type="file"
+                        id="pdfFiles"
+                        name="files"
+                        accept=".pdf,application/pdf"
+                        multiple
+                        required
+                    >
+                </div>
 
-        <form id="uploadForm">
-            <div class="form-group">
-                <label for="pdfFiles"></label>
+                <button type="submit" class="submit-button" id="uploadButton">
+                    Upload Documents
+                </button>
 
-                <input
-                    type="file"
-                    id="pdfFiles"
-                    name="files"
-                    accept=".pdf,application/pdf"
-                    multiple
-                    required
-                >
+                <p id="uploadMessage" role="status" aria-live="polite"></p>
+            </form>
+
+            <div id="uploadResults"></div>
+        </div>
+    </details>
+    
+    <!-- Question-Answering Interface with Independent Scrolling & Fixed Bottom Input Bar -->
+    <section id="askSection" class="workspace-qa-layout">
+        <!-- Top Controls Bar: Document & Database Selection -->
+        <div class="qa-header-bar">
+            <div class="qa-header-title">
+                <h2>Ask Documents & Data</h2>
+                <p>Query your uploaded PDFs or connected databases using natural language.</p>
             </div>
 
-            <button type="submit" class="submit-button" id="uploadButton">
-                Upload Documents
-            </button>
+            <div class="qa-selectors-row">
+                <div class="qa-selector-item">
+                    <label for="pdfSelector">Document:</label>
+                    <select id="pdfSelector">
+                        <option value="">All accessible PDFs</option>
+                    </select>
+                </div>
 
-            <p id="uploadMessage" role="status" aria-live="polite"></p>
-        </form>
+                <div class="qa-selector-item">
+                    <label for="databaseSelector">Database:</label>
+                    <select id="databaseSelector">
+                        <option value="">Select a database</option>
+                    </select>
+                </div>
+            </div>
+        </div>
 
-        <div id="uploadResults"></div>
-    </div>
-    
-<section id="askSection" style="margin-top: 35px;">
-    <h2>Ask Your Documents</h2>
-    <p>Ask questions and get answers based on your uploaded PDFs.</p>
+        <!-- Scrollable Conversation & Answers Area -->
+        <div class="conversation-scroll-area" id="conversationArea">
+            <div class="qa-empty-state" id="qaEmptyState">
+                <div class="empty-icon">💬</div>
+                <h3>Ask anything about your data</h3>
+                <p>Choose an accessible PDF or registered database above, or ask across all your documents.</p>
+            </div>
 
-    <form id="askForm">
-        <!-- <label for="pdfSelector">Choose a document</label>
-        <select id="pdfSelector">
-            <option value="">All accessible PDFs</option>
-        </select> -->
-        <label for="databaseSelector">Select Database</label>
+            <!-- Conversation History Thread -->
+            <div class="chat-thread" id="chatThread"></div>
 
-        <select id="databaseSelector">
-            <option value="">Select a database</option>
-        </select>
+            <!-- Existing answerBox (Kept for compatibility) -->
+            <div id="answerBox" style="display: none;" class="answer-card">
+                <div class="answer-header">
+                    <span class="answer-badge">Latest Answer</span>
+                </div>
+                <p id="answerText"></p>
+                <details id="sqlDetails" style="display: none; margin-top: 15px;">
+                    <summary style="cursor: pointer; font-weight: 600; color: #3568e8;">View SQL Query</summary>
+                    <pre id="sqlText" style="background: #f4f6f8; padding: 12px; border-radius: 6px; overflow-x: auto; margin-top: 8px; font-family: monospace; font-size: 0.9em; white-space: pre-wrap; word-break: break-word;"></pre>
+                </details>
+            </div>
 
-        <label for="questionInput">Your question</label>
-        <textarea
-            id="questionInput"
-            placeholder="e.g. Summarize the main points of this document..."
-            rows="4"
-            required
-        ></textarea>
+            <p id="askMessage" role="status" class="ask-status-message"></p>
+        </div>
 
-        <button type="submit" id="askButton">
-            Ask Question
-        </button>
-    </form>
-
-    <p id="askMessage" role="status"></p>
-
-    <div id="answerBox" style="display: none;">
-        <h3>Answer</h3>
-        <p id="answerText"></p>
-        <details id="sqlDetails" style="display: none; margin-top: 15px;">
-            <summary style="cursor: pointer; font-weight: 600; color: #3568e8;">View SQL Query</summary>
-            <pre id="sqlText" style="background: #f4f6f8; padding: 12px; border-radius: 6px; overflow-x: auto; margin-top: 8px; font-family: monospace; font-size: 0.9em; white-space: pre-wrap; word-break: break-word;"></pre>
-        </details>
-    </div>
-</section>
-
+        <!-- Fixed Bottom Question Input Area -->
+        <div class="fixed-question-bar">
+            <form id="askForm" class="fixed-ask-form">
+                <div class="input-action-wrapper">
+                    <textarea
+                        id="questionInput"
+                        placeholder="Type your question here... (e.g. Summarize main findings, or query Netflix data)"
+                        rows="2"
+                        required
+                    ></textarea>
+                    <button type="submit" id="askButton" class="ask-submit-btn">
+                        <span>Ask</span>
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="22" y1="2" x2="11" y2="13"></line>
+                            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                        </svg>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </section>
 
 </section>
 <!-- ADMIN SECTION -->
@@ -462,7 +511,7 @@
                     <select id="newUserRole" required>
                         <option value="">Select a role</option>
                         <option value="data_analyst">Data Analyst</option>
-                        <option value="python_dev">Python Developer</option>
+                        <option value="`">Python Developer</option>
                         <option value="business_analyst">Business Analyst</option>
                     </select>
                 </div>
@@ -479,38 +528,34 @@
     </div>
 
 
-    <!-- ASSIGN ROLE PAGE -->
-    <div id="assignRolePage" class="admin-page"
-         style="display: none;">
+    <!-- GRANT ACCESS PAGE -->
+    <div id="grantAccessPage" class="admin-page" style="display: none;">
 
         <div class="login-card">
 
-            <h2>Assign User Role</h2>
-            <p>Update the role assigned to an existing user.</p>
+            <h2>Grant Document Access</h2>
+            <p>Grant an individual user access to a specific uploaded PDF document.</p>
 
-            <form id="assignRoleForm">
+            <form id="grantAccessForm">
 
                 <div class="form-group">
-                    <label for="assignEmail">User Email</label>
-                    <input type="email" id="assignEmail"
-                           placeholder="Enter registered email" required>
+                    <label for="grantUserEmail">User Email</label>
+                    <input type="email" id="grantUserEmail"
+                           placeholder="Enter registered user email" required>
                 </div>
 
                 <div class="form-group">
-                    <label for="assignRole">Select New Role</label>
-                    <select id="assignRole" required>
-                        <option value="">Select a role</option>
-                        <option value="data_analyst">Data Analyst</option>
-                        <option value="python_dev">Python Developer</option>
-                        <option value="business_analyst">Business Analyst</option>
+                    <label for="grantPdfSelect">Select PDF Document</label>
+                    <select id="grantPdfSelect" required>
+                        <option value="">Select a document</option>
                     </select>
                 </div>
 
-                <button type="submit" class="submit-button">
-                    Assign Role
+                <button type="submit" class="submit-button" id="grantAccessBtn">
+                    Grant Access
                 </button>
 
-                <p id="assignRoleMessage" role="status"></p>
+                <p id="grantAccessMessage" role="status" aria-live="polite"></p>
 
             </form>
 

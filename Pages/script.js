@@ -2,374 +2,1010 @@ const API_BASE = (window.location.hostname === "localhost")
     ? "http://localhost:8000"
     : "http://127.0.0.1:8000";
 
+// --- Global State ---
+let currentUserRole = null;
+let currentUserEmail = null;
+let currentUserId = null;
+
+// --- DOM Elements ---
+const appSidebar = document.getElementById("appSidebar");
+const appTopbar = document.getElementById("appTopbar");
+const topbarBreadcrumb = document.getElementById("topbarBreadcrumb");
+const sidebarHeading = document.getElementById("sidebarHeading");
+const sidebarFooterRole = document.getElementById("sidebarFooterRole");
+const sidebarLogout = document.getElementById("sidebarLogout");
+const sidebarLogin = document.getElementById("sidebarLogin");
+
+const profileButton = document.getElementById("profileButton");
+const profileMenu = document.getElementById("profileMenu");
+const profileUserText = document.getElementById("profileUserText");
+const profileLogin = document.getElementById("profileLogin");
+const profileLogout = document.getElementById("profileLogout");
+
+const landingLayout = document.querySelector(".landing-layout");
+const workspaceSection = document.getElementById("workspaceSection");
+const adminSection = document.getElementById("adminSection");
+
 const loginForm = document.getElementById("loginForm");
 const emailInput = document.getElementById("email");
 const passwordInput = document.getElementById("password");
 const loginButton = document.getElementById("loginButton");
 const formMessage = document.getElementById("formMessage");
+const togglePassword = document.getElementById("togglePassword");
+const forgotPassword = document.getElementById("forgotPassword");
 
 const otpForm = document.getElementById("otpForm");
 const otpInput = document.getElementById("otp");
+const verifyOtpButton = document.getElementById("verifyOtpButton");
 
-const togglePassword = document.getElementById("togglePassword");
-const profileButton = document.getElementById("profileButton");
-const profileMenu = document.getElementById("profileMenu");
+// Forgot Password Flow Elements
+const forgotPasswordForm = document.getElementById("forgotPasswordForm");
+const forgotEmail = document.getElementById("forgotEmail");
+const sendResetOtpBtn = document.getElementById("sendResetOtpBtn");
+const forgotMessage = document.getElementById("forgotMessage");
+const backToLoginFromForgot = document.getElementById("backToLoginFromForgot");
 
-togglePassword.addEventListener("click", () => {
-    const passwordIsHidden = passwordInput.type === "password";
+const forgotOtpForm = document.getElementById("forgotOtpForm");
+const forgotOtp = document.getElementById("forgotOtp");
+const verifyResetOtpBtn = document.getElementById("verifyResetOtpBtn");
+const forgotOtpMessage = document.getElementById("forgotOtpMessage");
+const resendResetOtpBtn = document.getElementById("resendResetOtpBtn");
+const backToForgotEmail = document.getElementById("backToForgotEmail");
 
-    passwordInput.type = passwordIsHidden ? "text" : "password";
-    togglePassword.textContent = passwordIsHidden ? "Hide" : "Show";
-    togglePassword.setAttribute(
-        "aria-label",
-        passwordIsHidden ? "Hide password" : "Show password"
-    );
-});
+const resetPasswordForm = document.getElementById("resetPasswordForm");
+const newPassword = document.getElementById("newPassword");
+const confirmNewPassword = document.getElementById("confirmNewPassword");
+const toggleNewPassword = document.getElementById("toggleNewPassword");
+const toggleConfirmPassword = document.getElementById("toggleConfirmPassword");
+const resetPasswordSubmitBtn = document.getElementById("resetPasswordSubmitBtn");
+const resetPasswordMessage = document.getElementById("resetPasswordMessage");
+const backToLoginFromReset = document.getElementById("backToLoginFromReset");
 
-profileButton.addEventListener("click", () => {
-    const isHidden = profileMenu.hidden;
+let currentResetEmail = "";
+let currentResetToken = "";
 
-    profileMenu.hidden = !isHidden;
-    profileButton.setAttribute("aria-expanded", String(isHidden));
-});
+// Admin Pages
+const databasesPage = document.getElementById("databasesPage");
+const createUsersPage = document.getElementById("createUsersPage");
+const grantAccessPage = document.getElementById("grantAccessPage");
 
-document.getElementById("profileLogin").addEventListener("click", () => {
-    profileMenu.hidden = true;
-    emailInput.focus();
-});
+// Create User Form
+const createUserForm = document.getElementById("createUserForm");
+const newUserEmail = document.getElementById("newUserEmail");
+const newUserPassword = document.getElementById("newUserPassword");
+const newUserRole = document.getElementById("newUserRole");
+const createUserMessage = document.getElementById("createUserMessage");
+
+// Grant Access Form
+const grantAccessForm = document.getElementById("grantAccessForm");
+const grantUserEmail = document.getElementById("grantUserEmail");
+const grantPdfSelect = document.getElementById("grantPdfSelect");
+const grantAccessMessage = document.getElementById("grantAccessMessage");
+const grantAccessBtn = document.getElementById("grantAccessBtn");
+
+// Upload & Ask
+const uploadForm = document.getElementById("uploadForm");
+const pdfFiles = document.getElementById("pdfFiles");
+const uploadButton = document.getElementById("uploadButton");
+const uploadMessage = document.getElementById("uploadMessage");
+const uploadResults = document.getElementById("uploadResults");
+
+const askForm = document.getElementById("askForm");
+const pdfSelector = document.getElementById("pdfSelector");
+const databaseSelector = document.getElementById("databaseSelector");
+const questionInput = document.getElementById("questionInput");
+const askButton = document.getElementById("askButton");
+const askMessage = document.getElementById("askMessage");
+const answerBox = document.getElementById("answerBox");
+const answerText = document.getElementById("answerText");
+const sqlDetails = document.getElementById("sqlDetails");
+const sqlText = document.getElementById("sqlText");
+const conversationArea = document.getElementById("conversationArea");
+const qaEmptyState = document.getElementById("qaEmptyState");
+const chatThread = document.getElementById("chatThread");
+
+const databaseForm = document.getElementById("databaseForm");
 
 
-let currentUserRole = null;
+// =========================================================
+// 1. View & UI State Management
+// =========================================================
+
+function showUnauthenticatedView() {
+    currentUserRole = null;
+    currentUserEmail = null;
+    currentUserId = null;
+
+    // Completely hide sidebar & topbar on login page
+    if (appSidebar) appSidebar.style.display = "none";
+    if (appTopbar) appTopbar.style.display = "none";
+    if (workspaceSection) workspaceSection.style.display = "none";
+    if (adminSection) adminSection.style.display = "none";
+
+    // Show landing login page
+    if (landingLayout) landingLayout.style.display = "grid";
+    if (loginForm) loginForm.style.display = "block";
+    if (otpForm) otpForm.style.display = "none";
+    if (forgotPasswordForm) forgotPasswordForm.style.display = "none";
+    if (forgotOtpForm) forgotOtpForm.style.display = "none";
+    if (resetPasswordForm) resetPasswordForm.style.display = "none";
+    currentResetEmail = "";
+    currentResetToken = "";
+
+    // Profile menu state
+    if (profileUserText) profileUserText.textContent = "Not signed in";
+    if (profileLogin) profileLogin.style.display = "block";
+    if (profileLogout) profileLogout.style.display = "none";
+    if (profileMenu) profileMenu.hidden = true;
+}
+
+function showUserWorkspace() {
+    if (landingLayout) landingLayout.style.display = "none";
+    if (adminSection) adminSection.style.display = "none";
+    if (workspaceSection) workspaceSection.style.display = "block";
+
+    if (topbarBreadcrumb) {
+        topbarBreadcrumb.innerHTML = `DocuMind <span>/</span> Workspace`;
+    }
+
+    // Update active nav button
+    document.querySelectorAll(".nav-item").forEach(item => {
+        item.classList.toggle("active", item.dataset.page === "workspace");
+    });
+}
+
+function showAdminPage(pageName) {
+    if (landingLayout) landingLayout.style.display = "none";
+    if (workspaceSection) workspaceSection.style.display = "none";
+    if (adminSection) adminSection.style.display = "block";
+
+    // Hide all admin sub-pages first
+    document.querySelectorAll(".admin-page").forEach(page => {
+        page.style.display = "none";
+    });
+
+    if (pageName === "databases" && databasesPage) {
+        databasesPage.style.display = "block";
+        if (topbarBreadcrumb) topbarBreadcrumb.innerHTML = `DocuMind <span>/</span> Databases`;
+    } else if (pageName === "grant-access" && grantAccessPage) {
+        grantAccessPage.style.display = "block";
+        if (topbarBreadcrumb) topbarBreadcrumb.innerHTML = `DocuMind <span>/</span> Grant Access`;
+        loadAdminDocumentsForGrant();
+    } else if (createUsersPage) {
+        // Default admin page: create-users
+        createUsersPage.style.display = "block";
+        if (topbarBreadcrumb) topbarBreadcrumb.innerHTML = `DocuMind <span>/</span> Create Users`;
+    }
+
+    // Update active nav button
+    document.querySelectorAll(".nav-item").forEach(item => {
+        item.classList.toggle("active", item.dataset.page === pageName);
+    });
+}
 
 
-document.querySelectorAll(".nav-item").forEach((button) => {
+// =========================================================
+// 2. Session Check & Role-Based Routing
+// =========================================================
 
-    button.addEventListener("click", () => {
+async function checkLoginSession() {
+    try {
+        const response = await fetch(`${API_BASE}/auth/me`, {
+            method: "GET",
+            credentials: "include"
+        });
+
+        if (!response.ok) {
+            showUnauthenticatedView();
+            return;
+        }
+
+        const result = await response.json();
+        currentUserRole = result.role || null;
+        currentUserEmail = result.email || null;
+        currentUserId = result.uid || null;
+
+        // Show sidebar and topbar
+        if (appSidebar) appSidebar.style.display = "flex";
+        if (appTopbar) appTopbar.style.display = "flex";
+        if (landingLayout) landingLayout.style.display = "none";
+
+        // Update topbar profile info
+        if (profileUserText) {
+            profileUserText.textContent = currentUserEmail
+                ? `${currentUserEmail} (${currentUserRole})`
+                : `Signed in as ${currentUserRole}`;
+        }
+        if (profileLogin) profileLogin.style.display = "none";
+        if (profileLogout) profileLogout.style.display = "block";
+
+        if (currentUserRole === "admin") {
+            // ADMIN DASHBOARD
+            if (sidebarHeading) sidebarHeading.textContent = "ADMINISTRATION";
+            if (sidebarFooterRole) sidebarFooterRole.textContent = "Admin Console";
+
+            // Show admin nav items
+            document.querySelectorAll(".admin-only").forEach(el => {
+                el.style.display = "flex";
+            });
+
+            // Redirect admin to Admin Dashboard
+            showAdminPage("create-users");
+            loadAdminDocumentsForGrant();
+            loadAccessibleDatabases();
+            loadAccessiblePDFs();
+
+        } else {
+            // NORMAL USER DASHBOARD
+            if (sidebarHeading) sidebarHeading.textContent = "WORKSPACE";
+            if (sidebarFooterRole) sidebarFooterRole.textContent = `${currentUserRole}`;
+
+            // Strictly hide admin-only nav items for normal users
+            document.querySelectorAll(".admin-only").forEach(el => {
+                el.style.display = "none";
+            });
+
+            // Redirect normal user to User Dashboard (Workspace)
+            showUserWorkspace();
+            loadAccessibleDatabases();
+            loadAccessiblePDFs();
+        }
+
+    } catch (error) {
+        console.error("Session check failed:", error);
+        showUnauthenticatedView();
+    }
+}
+
+
+// =========================================================
+// 3. Logout Functionality
+// =========================================================
+
+async function handleLogout() {
+    try {
+        await fetch(`${API_BASE}/auth/logout`, {
+            method: "POST",
+            credentials: "include"
+        });
+    } catch (err) {
+        console.warn("Logout request completed with warning:", err);
+    } finally {
+        showUnauthenticatedView();
+        if (formMessage) {
+            formMessage.style.color = "#169c6b";
+            formMessage.textContent = "You have been logged out successfully.";
+        }
+        // Prevent navigating back to protected pages
+        window.history.replaceState({}, document.title, window.location.pathname);
+    }
+}
+
+if (sidebarLogout) {
+    sidebarLogout.addEventListener("click", handleLogout);
+}
+if (sidebarLogin) {
+    sidebarLogin.addEventListener("click", handleLogout);
+}
+if (profileLogout) {
+    profileLogout.addEventListener("click", handleLogout);
+}
+
+
+// =========================================================
+// 4. Sidebar Navigation
+// =========================================================
+
+document.querySelectorAll(".nav-item").forEach(button => {
+    button.addEventListener("click", (e) => {
+        if (button.id === "sidebarLogout" || button.id === "sidebarLogin") return;
 
         if (!currentUserRole) {
-            formMessage.textContent = "Please sign in first.";
+            if (formMessage) formMessage.textContent = "Please sign in first.";
             return;
         }
 
         const page = button.dataset.page;
 
-        // Admin-only pages
-        if (
-            ["assign-role", "user-logins", "databases"].includes(page) &&
-            currentUserRole !== "admin"
-        ) {
-            formMessage.textContent = "Admin access required.";
+        // Security check on client side
+        if (["grant-access", "create-users"].includes(page) && currentUserRole !== "admin") {
             return;
         }
 
-        // Highlight selected sidebar item
-        document.querySelectorAll(".nav-item").forEach(item => {
-            item.classList.remove("active");
-        });
-
-        button.classList.add("active");
-
-        // Hide other sections
-        document.querySelector(".landing-layout").style.display = "none";
-        document.getElementById("workspaceSection").style.display = "none";
-        document.getElementById("adminSection").style.display = "none";
-
-        // Hide all admin pages
-        document.querySelectorAll(".admin-page").forEach(section => {
-            section.style.display = "none";
-        });
-
-        if (page === "create-user") {
-
-            document.getElementById("workspaceSection").style.display = "block";
-
-        } else {
-
-            document.getElementById("adminSection").style.display = "block";
-
-            if (page === "databases") {
-                document.getElementById("databasesPage").style.display = "block";
+        if (page === "workspace") {
+            showUserWorkspace();
+            loadAccessiblePDFs();
+            loadAccessibleDatabases();
+        } else if (page === "databases") {
+            if (currentUserRole === "admin") {
+                showAdminPage("databases");
+            } else {
+                showUserWorkspace();
+                if (databaseSelector) databaseSelector.focus();
             }
-
-            if (page === "assign-role") {
-                document.getElementById("assignRolePage").style.display = "block";
-            }
-
-            if (page === "user-logins") {
-                document.getElementById("createUsersPage").style.display = "block";
-            }
+        } else if (page === "grant-access") {
+            showAdminPage("grant-access");
+        } else if (page === "create-users") {
+            showAdminPage("create-users");
         }
     });
 });
 
 
+// =========================================================
+// 5. Authentication (Login & OTP Verification)
+// =========================================================
 
-loginForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
+if (togglePassword && passwordInput) {
+    togglePassword.addEventListener("click", () => {
+        const isHidden = passwordInput.type === "password";
+        passwordInput.type = isHidden ? "text" : "password";
+        togglePassword.textContent = isHidden ? "Hide" : "Show";
+        togglePassword.setAttribute("aria-label", isHidden ? "Hide password" : "Show password");
+    });
+}
 
-    formMessage.textContent = "";
-    loginButton.disabled = true;
-    loginButton.querySelector("span").textContent = "Signing in...";
+if (profileButton && profileMenu) {
+    profileButton.addEventListener("click", () => {
+        profileMenu.hidden = !profileMenu.hidden;
+        profileButton.setAttribute("aria-expanded", String(!profileMenu.hidden));
+    });
+}
 
-    try {
-        const response = await fetch(
-            "http://127.0.0.1:8000/auth/login",
-            {
+if (profileLogin) {
+    profileLogin.addEventListener("click", () => {
+        if (profileMenu) profileMenu.hidden = true;
+        if (emailInput) emailInput.focus();
+    });
+}
+
+if (loginForm) {
+    loginForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (formMessage) formMessage.textContent = "";
+        loginButton.disabled = true;
+        loginButton.querySelector("span").textContent = "Signing in...";
+
+        try {
+            const response = await fetch(`${API_BASE}/auth/login`, {
                 method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
+                headers: { "Content-Type": "application/json" },
                 credentials: "include",
                 body: JSON.stringify({
                     email: emailInput.value.trim(),
                     password: passwordInput.value
                 })
+            });
+
+            const result = await response.json();
+            if (!response.ok) {
+                throw new Error(result.detail || "Login failed. Please check your credentials.");
             }
-        );
 
-        const result = await response.json();
+            if (!result.otp_required) {
+                throw new Error("The server did not request OTP verification.");
+            }
 
-        if (!response.ok) {
-            throw new Error(
-                result.detail || "Login failed. Please check your credentials."
-            );
+            if (formMessage) {
+                formMessage.style.color = "#169c6b";
+                formMessage.textContent = result.message || "OTP sent to your registered email.";
+            }
+
+            loginForm.style.display = "none";
+            otpForm.style.display = "block";
+            if (otpInput) otpInput.focus();
+
+        } catch (error) {
+            if (formMessage) {
+                formMessage.style.color = "#d43e51";
+                formMessage.textContent = error.message || "Unable to connect to the server.";
+            }
+        } finally {
+            loginButton.disabled = false;
+            loginButton.querySelector("span").textContent = "Sign in to your account";
+        }
+    });
+}
+
+if (otpForm) {
+    otpForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const otp = otpInput.value.trim();
+
+        if (!/^\d{6}$/.test(otp)) {
+            if (formMessage) {
+                formMessage.style.color = "#d43e51";
+                formMessage.textContent = "Please enter a valid 6-digit OTP.";
+            }
+            return;
         }
 
-        if (!result.otp_required) {
-            throw new Error("The server did not request OTP verification.");
-        }
+        verifyOtpButton.disabled = true;
+        verifyOtpButton.querySelector("span").textContent = "Verifying...";
+        if (formMessage) formMessage.textContent = "";
 
-        formMessage.style.color = "#169c6b";
-        formMessage.textContent =
-            result.message || "OTP sent to your registered email.";
-
-        loginForm.style.display = "none";
-        otpForm.style.display = "block";
-        otpInput.focus();
-
-    } catch (error) {
-        formMessage.style.color = "#d43e51";
-        formMessage.textContent =
-            error.message || "Unable to connect to the server.";
-    } finally {
-        loginButton.disabled = false;
-        loginButton.querySelector("span").textContent =
-            "Sign in to your account";
-    }
-});
-
-otpForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
-
-    const verifyButton = document.getElementById("verifyOtpButton");
-    const otp = otpInput.value.trim();
-
-    if (!/^\d{6}$/.test(otp)) {
-        formMessage.style.color = "#d43e51";
-        formMessage.textContent = "Please enter a valid 6-digit OTP.";
-        return;
-    }
-
-    verifyButton.disabled = true;
-    verifyButton.querySelector("span").textContent = "Verifying...";
-    formMessage.textContent = "";
-
-    try {
-        const response = await fetch(
-            "http://127.0.0.1:8000/auth/verify-otp",
-            {
+        try {
+            const response = await fetch(`${API_BASE}/auth/verify-otp`, {
                 method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
+                headers: { "Content-Type": "application/json" },
                 credentials: "include",
                 body: JSON.stringify({
                     email: emailInput.value.trim(),
                     otp: otp
                 })
+            });
+
+            const result = await response.json();
+            if (!response.ok) {
+                throw new Error(result.detail || "OTP verification failed.");
             }
-        );
 
-        const result = await response.json();
+            if (formMessage) {
+                formMessage.style.color = "#169c6b";
+                formMessage.textContent = "Email verified. You are now logged in successfully.";
+            }
 
-        if (!response.ok) {
-            throw new Error(
-                result.detail || "OTP verification failed."
-            );
+            otpForm.style.display = "none";
+            await checkLoginSession();
+
+        } catch (error) {
+            if (formMessage) {
+                formMessage.style.color = "#d43e51";
+                formMessage.textContent = error.message || "Unable to verify OTP.";
+            }
+        } finally {
+            verifyOtpButton.disabled = false;
+            verifyOtpButton.querySelector("span").textContent = "Verify OTP";
+        }
+    });
+}
+
+// =========================================================
+// 5b. Forgot Password & OTP Password Reset (Normal User Only)
+// =========================================================
+
+function showLoginStep() {
+    if (forgotPasswordForm) forgotPasswordForm.style.display = "none";
+    if (forgotOtpForm) forgotOtpForm.style.display = "none";
+    if (resetPasswordForm) resetPasswordForm.style.display = "none";
+    if (otpForm) otpForm.style.display = "none";
+    if (loginForm) loginForm.style.display = "block";
+    if (formMessage) formMessage.textContent = "";
+}
+
+function showForgotEmailStep() {
+    if (loginForm) loginForm.style.display = "none";
+    if (otpForm) otpForm.style.display = "none";
+    if (forgotOtpForm) forgotOtpForm.style.display = "none";
+    if (resetPasswordForm) resetPasswordForm.style.display = "none";
+    if (forgotPasswordForm) forgotPasswordForm.style.display = "block";
+    if (forgotMessage) {
+        forgotMessage.textContent = "";
+        forgotMessage.style.color = "#d43e51";
+    }
+    if (forgotEmail) {
+        if (!forgotEmail.value && emailInput && emailInput.value) {
+            forgotEmail.value = emailInput.value.trim();
+        }
+        forgotEmail.focus();
+    }
+}
+
+function showForgotOtpStep() {
+    if (loginForm) loginForm.style.display = "none";
+    if (otpForm) otpForm.style.display = "none";
+    if (forgotPasswordForm) forgotPasswordForm.style.display = "none";
+    if (resetPasswordForm) resetPasswordForm.style.display = "none";
+    if (forgotOtpForm) forgotOtpForm.style.display = "block";
+    if (forgotOtp) {
+        forgotOtp.value = "";
+        forgotOtp.focus();
+    }
+}
+
+function showResetPasswordStep() {
+    if (loginForm) loginForm.style.display = "none";
+    if (otpForm) otpForm.style.display = "none";
+    if (forgotPasswordForm) forgotPasswordForm.style.display = "none";
+    if (forgotOtpForm) forgotOtpForm.style.display = "none";
+    if (resetPasswordForm) resetPasswordForm.style.display = "block";
+    if (newPassword) {
+        newPassword.value = "";
+        newPassword.focus();
+    }
+    if (confirmNewPassword) confirmNewPassword.value = "";
+}
+
+if (forgotPassword) {
+    forgotPassword.addEventListener("click", () => {
+        showForgotEmailStep();
+    });
+}
+
+if (backToLoginFromForgot) {
+    backToLoginFromForgot.addEventListener("click", () => {
+        showLoginStep();
+    });
+}
+
+if (backToLoginFromReset) {
+    backToLoginFromReset.addEventListener("click", () => {
+        showLoginStep();
+    });
+}
+
+if (backToForgotEmail) {
+    backToForgotEmail.addEventListener("click", () => {
+        showForgotEmailStep();
+    });
+}
+
+if (toggleNewPassword && newPassword) {
+    toggleNewPassword.addEventListener("click", () => {
+        const isHidden = newPassword.type === "password";
+        newPassword.type = isHidden ? "text" : "password";
+        toggleNewPassword.textContent = isHidden ? "Hide" : "Show";
+        toggleNewPassword.setAttribute("aria-label", isHidden ? "Hide password" : "Show password");
+    });
+}
+
+if (toggleConfirmPassword && confirmNewPassword) {
+    toggleConfirmPassword.addEventListener("click", () => {
+        const isHidden = confirmNewPassword.type === "password";
+        confirmNewPassword.type = isHidden ? "text" : "password";
+        toggleConfirmPassword.textContent = isHidden ? "Hide" : "Show";
+        toggleConfirmPassword.setAttribute("aria-label", isHidden ? "Hide password" : "Show password");
+    });
+}
+
+// 1. Submit email to request OTP
+if (forgotPasswordForm) {
+    forgotPasswordForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const email = forgotEmail.value.trim().toLowerCase();
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            if (forgotMessage) {
+                forgotMessage.style.color = "#d43e51";
+                forgotMessage.textContent = "Please enter a valid registered email address.";
+            }
+            return;
         }
 
-        formMessage.style.color = "#169c6b";
-        formMessage.textContent =
-            "Email verified. You are now logged in successfully.";
+        if (sendResetOtpBtn) sendResetOtpBtn.disabled = true;
+        if (forgotMessage) {
+            forgotMessage.style.color = "#3568e8";
+            forgotMessage.textContent = "Generating and sending reset OTP...";
+        }
 
-        otpForm.style.display = "none";
-        await checkLoginSession();
+        try {
+            const response = await fetch(`${API_BASE}/auth/forgot-password/request-otp`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email: email })
+            });
 
-    
-    } catch (error) {
-        formMessage.style.color = "#d43e51";
-        formMessage.textContent =
-            error.message || "Unable to verify OTP.";
-    } finally {
-        verifyButton.disabled = false;
-        verifyButton.querySelector("span").textContent = "Verify OTP";
-    }
-});
+            const result = await response.json();
 
-document.getElementById("forgotPassword").addEventListener("click", () => {
-    formMessage.style.color = "#3568e8";
-    formMessage.textContent =
-        "Password reset will be available after email OTP is configured.";
-});
+            if (!response.ok) {
+                throw new Error(result.detail || "Unable to send password reset OTP.");
+            }
 
-function showWorkspace() {
-    document.querySelector(".landing-layout").style.display = "none";
+            currentResetEmail = email;
+            showForgotOtpStep();
+            if (forgotOtpMessage) {
+                forgotOtpMessage.style.color = "#169c6b";
+                forgotOtpMessage.textContent = result.message || "OTP has been sent to your registered email address.";
+            }
 
-    document.getElementById("workspaceSection").style.display = "block";
+        } catch (error) {
+            console.error("Forgot password request error:", error);
+            if (forgotMessage) {
+                forgotMessage.style.color = "#d43e51";
+                forgotMessage.textContent = error.message || "Failed to process request.";
+            }
+        } finally {
+            if (sendResetOtpBtn) sendResetOtpBtn.disabled = false;
+        }
+    });
+}
 
-    document.getElementById("adminSection").style.display = "none";
+// 2. Resend OTP button
+if (resendResetOtpBtn) {
+    resendResetOtpBtn.addEventListener("click", async () => {
+        if (!currentResetEmail) {
+            showForgotEmailStep();
+            return;
+        }
+
+        resendResetOtpBtn.disabled = true;
+        if (forgotOtpMessage) {
+            forgotOtpMessage.style.color = "#3568e8";
+            forgotOtpMessage.textContent = "Resending OTP...";
+        }
+
+        try {
+            const response = await fetch(`${API_BASE}/auth/forgot-password/request-otp`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email: currentResetEmail })
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.detail || "Unable to resend OTP.");
+            }
+
+            if (forgotOtpMessage) {
+                forgotOtpMessage.style.color = "#169c6b";
+                forgotOtpMessage.textContent = result.message || "A new OTP has been sent to your email.";
+            }
+
+        } catch (error) {
+            console.error("Resend OTP error:", error);
+            if (forgotOtpMessage) {
+                forgotOtpMessage.style.color = "#d43e51";
+                forgotOtpMessage.textContent = error.message || "Failed to resend OTP.";
+            }
+        } finally {
+            resendResetOtpBtn.disabled = false;
+        }
+    });
+}
+
+// 3. Verify OTP
+if (forgotOtpForm) {
+    forgotOtpForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const otp = forgotOtp.value.trim();
+        if (!/^\d{6}$/.test(otp)) {
+            if (forgotOtpMessage) {
+                forgotOtpMessage.style.color = "#d43e51";
+                forgotOtpMessage.textContent = "Please enter a valid 6-digit OTP.";
+            }
+            return;
+        }
+
+        if (verifyResetOtpBtn) verifyResetOtpBtn.disabled = true;
+        if (forgotOtpMessage) {
+            forgotOtpMessage.style.color = "#3568e8";
+            forgotOtpMessage.textContent = "Verifying OTP...";
+        }
+
+        try {
+            const response = await fetch(`${API_BASE}/auth/forgot-password/verify-otp`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: currentResetEmail,
+                    otp: otp
+                })
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.detail || "Invalid or expired OTP.");
+            }
+
+            currentResetToken = result.reset_token;
+            showResetPasswordStep();
+            if (resetPasswordMessage) {
+                resetPasswordMessage.style.color = "#169c6b";
+                resetPasswordMessage.textContent = "Code verified. Please set your new password.";
+            }
+
+        } catch (error) {
+            console.error("Verify reset OTP error:", error);
+            if (forgotOtpMessage) {
+                forgotOtpMessage.style.color = "#d43e51";
+                forgotOtpMessage.textContent = error.message || "Failed to verify OTP.";
+            }
+        } finally {
+            if (verifyResetOtpBtn) verifyResetOtpBtn.disabled = false;
+        }
+    });
+}
+
+// 4. Reset Password
+if (resetPasswordForm) {
+    resetPasswordForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const pass = newPassword.value;
+        const confirmPass = confirmNewPassword.value;
+
+        if (pass.length < 6) {
+            if (resetPasswordMessage) {
+                resetPasswordMessage.style.color = "#d43e51";
+                resetPasswordMessage.textContent = "Password must be at least 6 characters long.";
+            }
+            return;
+        }
+
+        if (pass !== confirmPass) {
+            if (resetPasswordMessage) {
+                resetPasswordMessage.style.color = "#d43e51";
+                resetPasswordMessage.textContent = "New password and confirmation do not match.";
+            }
+            return;
+        }
+
+        if (resetPasswordSubmitBtn) resetPasswordSubmitBtn.disabled = true;
+        if (resetPasswordMessage) {
+            resetPasswordMessage.style.color = "#3568e8";
+            resetPasswordMessage.textContent = "Updating password...";
+        }
+
+        try {
+            const response = await fetch(`${API_BASE}/auth/forgot-password/reset-password`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: currentResetEmail,
+                    reset_token: currentResetToken,
+                    new_password: pass,
+                    confirm_password: confirmPass
+                })
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.detail || "Unable to reset password.");
+            }
+
+            const savedEmail = currentResetEmail;
+            currentResetEmail = "";
+            currentResetToken = "";
+
+            showLoginStep();
+            if (formMessage) {
+                formMessage.style.color = "#169c6b";
+                formMessage.textContent = result.message || "Password updated successfully! Please sign in.";
+            }
+            if (emailInput) emailInput.value = savedEmail;
+            if (passwordInput) {
+                passwordInput.value = "";
+                passwordInput.focus();
+            }
+
+        } catch (error) {
+            console.error("Reset password error:", error);
+            if (resetPasswordMessage) {
+                resetPasswordMessage.style.color = "#d43e51";
+                resetPasswordMessage.textContent = error.message || "Failed to reset password.";
+            }
+        } finally {
+            if (resetPasswordSubmitBtn) resetPasswordSubmitBtn.disabled = false;
+        }
+    });
 }
 
 
-async function loadAccessibleDatabases() {
+// =========================================================
+// 6. Admin: Create New User
+// =========================================================
 
-    const selector = document.getElementById("databaseSelector");
+if (createUserForm) {
+    createUserForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
 
-    if (!selector) {
-        console.error("[DocuMind] databaseSelector element not found in HTML.");
-        return;
-    }
+        const email = newUserEmail.value.trim();
+        const password = newUserPassword.value;
+        const role = newUserRole.value;
+        const submitBtn = createUserForm.querySelector("button[type='submit']");
 
-    selector.innerHTML = '<option value="">Loading databases...</option>';
+        if (!email || !password || !role) {
+            createUserMessage.style.color = "#d43e51";
+            createUserMessage.textContent = "All fields are required.";
+            return;
+        }
+
+        if (password.length < 6) {
+            createUserMessage.style.color = "#d43e51";
+            createUserMessage.textContent = "Password must be at least 6 characters long.";
+            return;
+        }
+
+        submitBtn.disabled = true;
+        createUserMessage.style.color = "#3568e8";
+        createUserMessage.textContent = "Creating new user account...";
+
+        try {
+            const response = await fetch(`${API_BASE}/admin/create-user`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({
+                    email: email,
+                    password: password,
+                    role: role
+                })
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.detail || "Failed to create user.");
+            }
+
+            createUserMessage.style.color = "#169c6b";
+            createUserMessage.textContent = `User ${result.email} (${result.role}) created successfully!`;
+            createUserForm.reset();
+
+        } catch (error) {
+            console.error("Create user error:", error);
+            createUserMessage.style.color = "#d43e51";
+            createUserMessage.textContent = error.message || "Failed to create user.";
+        } finally {
+            submitBtn.disabled = false;
+        }
+    });
+}
+
+
+// =========================================================
+// 7. Admin: Grant Access to Documents
+// =========================================================
+
+async function loadAdminDocumentsForGrant() {
+    if (!grantPdfSelect) return;
 
     try {
-        const response = await fetch(
-            `${API_BASE}/databases/accessible`,
-            {
-                method: "GET",
-                credentials: "include"
-            }
-        );
+        const response = await fetch(`${API_BASE}/admin/documents`, {
+            method: "GET",
+            credentials: "include"
+        });
 
-        console.log("[DocuMind] Database API status:", response.status);
+        if (!response.ok) return;
+
+        const result = await response.json();
+        grantPdfSelect.innerHTML = '<option value="">Select a document</option>';
+
+        if (Array.isArray(result.documents) && result.documents.length > 0) {
+            result.documents.forEach(doc => {
+                const opt = document.createElement("option");
+                opt.value = doc.pdf_id;
+                opt.textContent = `${doc.filename} (ID: ${doc.pdf_id} — Uploaded by: ${doc.uploader_email})`;
+                grantPdfSelect.appendChild(opt);
+            });
+        } else {
+            grantPdfSelect.innerHTML = '<option value="">No documents uploaded yet</option>';
+        }
+
+    } catch (err) {
+        console.error("Error loading admin documents for grant:", err);
+    }
+}
+
+if (grantAccessForm) {
+    grantAccessForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const email = grantUserEmail.value.trim();
+        const pdfId = parseInt(grantPdfSelect.value, 10);
+
+        if (!email) {
+            grantAccessMessage.style.color = "#d43e51";
+            grantAccessMessage.textContent = "Please enter the user's registered email.";
+            return;
+        }
+
+        if (!pdfId) {
+            grantAccessMessage.style.color = "#d43e51";
+            grantAccessMessage.textContent = "Please select a PDF document.";
+            return;
+        }
+
+        if (grantAccessBtn) grantAccessBtn.disabled = true;
+        grantAccessMessage.style.color = "#3568e8";
+        grantAccessMessage.textContent = "Granting document access...";
+
+        try {
+            const response = await fetch(`${API_BASE}/admin/grant-access`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({
+                    email: email,
+                    pdf_id: pdfId
+                })
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.detail || "Failed to grant access.");
+            }
+
+            grantAccessMessage.style.color = "#169c6b";
+            grantAccessMessage.textContent = result.message || "Document access granted successfully!";
+            grantAccessForm.reset();
+
+        } catch (error) {
+            console.error("Grant access error:", error);
+            grantAccessMessage.style.color = "#d43e51";
+            grantAccessMessage.textContent = error.message || "Failed to grant access.";
+        } finally {
+            if (grantAccessBtn) grantAccessBtn.disabled = false;
+        }
+    });
+}
+
+async function loadAccessiblePDFs() {
+    if (!pdfSelector) return;
+
+    pdfSelector.innerHTML = '<option value="">All accessible PDFs</option>';
+
+    try {
+        const response = await fetch(`${API_BASE}/documents/accessible`, {
+            method: "GET",
+            credentials: "include"
+        });
+
+        if (!response.ok) return;
 
         const result = await response.json();
 
-        console.log("[DocuMind] Database API response:", result);
+        if (Array.isArray(result.documents) && result.documents.length > 0) {
+            result.documents.forEach(doc => {
+                const opt = document.createElement("option");
+                opt.value = doc.pdf_id;
+                const badge = doc.access_type === "granted" ? " [Granted]" : "";
+                opt.textContent = `${doc.filename}${badge}`;
+                pdfSelector.appendChild(opt);
+            });
+        }
+    } catch (err) {
+        console.error("Error loading accessible PDFs:", err);
+    }
+}
+
+async function loadAccessibleDatabases() {
+    if (!databaseSelector) return;
+
+    databaseSelector.innerHTML = '<option value="">Loading databases...</option>';
+
+    try {
+        const response = await fetch(`${API_BASE}/databases/accessible`, {
+            method: "GET",
+            credentials: "include"
+        });
+
+        const result = await response.json();
 
         if (!response.ok) {
             throw new Error(result.detail || "Unable to fetch databases");
         }
 
-        selector.innerHTML = '<option value="">Select a database</option>';
+        databaseSelector.innerHTML = '<option value="">Select a database</option>';
 
-        if (!Array.isArray(result.databases)) {
-            console.error("[DocuMind] Expected databases array, received:", result);
-            selector.innerHTML = '<option value="">Unable to load databases</option>';
-            return;
+        if (Array.isArray(result.databases) && result.databases.length > 0) {
+            result.databases.forEach(database => {
+                const option = document.createElement("option");
+                option.value = database.database_id;
+                option.textContent = database.db_name || database.database_name;
+                databaseSelector.appendChild(option);
+            });
+        } else {
+            databaseSelector.innerHTML = '<option value="">No databases available</option>';
         }
-
-        if (result.databases.length === 0) {
-            selector.innerHTML = '<option value="">No databases available</option>';
-            return;
-        }
-
-        result.databases.forEach(database => {
-
-            const option = document.createElement("option");
-
-            option.value = database.database_id;
-            option.textContent = database.db_name || database.database_name;
-
-            selector.appendChild(option);
-
-        });
 
     } catch (error) {
-
-        console.error("[DocuMind] Database loading error:", error);
-
-        selector.innerHTML =
-            '<option value="">Unable to load databases</option>';
+        console.error("Database loading error:", error);
+        databaseSelector.innerHTML = '<option value="">Unable to load databases</option>';
     }
 }
 
-
-async function checkLoginSession() {
-
-    try {
-
-        const response = await fetch(
-            `${API_BASE}/auth/me`,
-            {
-                method: "GET",
-                credentials: "include"
-            }
-        );
-
-        if (!response.ok) {
-            currentUserRole = null;
-
-            document.querySelector(".landing-layout").style.display = "grid";
-            document.getElementById("workspaceSection").style.display = "none";
-            document.getElementById("adminSection").style.display = "none";
-
-            loginForm.style.display = "block";
-            otpForm.style.display = "none";
-
-            return;
-        }
-
-        const result = await response.json();
-
-        currentUserRole = result.role || result.user?.role || null;
-
-        loginForm.style.display = "none";
-        otpForm.style.display = "none";
-
-        document.querySelector(".landing-layout").style.display = "none";
-
-        showWorkspace();
-
-        await loadAccessibleDatabases();
-
-        document.querySelectorAll(
-            '[data-page="assign-role"], [data-page="user-logins"], [data-page="databases"]'
-        ).forEach(button => {
-            button.style.display =
-                currentUserRole === "admin" ? "flex" : "none";
-        });
-
-        document.querySelectorAll(".nav-item").forEach(item => {
-            item.classList.remove("active");
-        });
-
-        document.querySelector('[data-page="create-user"]')
-            .classList.add("active");
-
-    } catch (error) {
-
-        console.error("Session check failed:", error);
-
-    }
-    
-}
-
-checkLoginSession();
-
-
-const uploadForm = document.getElementById("uploadForm");
 
 if (uploadForm) {
     uploadForm.addEventListener("submit", async function (event) {
         event.preventDefault();
 
-        const fileInput = document.getElementById("pdfFiles");
-        const uploadMessage = document.getElementById("uploadMessage");
-        const uploadResults = document.getElementById("uploadResults");
-        const uploadButton = document.getElementById("uploadButton");
-
-        const files = Array.from(fileInput.files);
+        const files = Array.from(pdfFiles.files);
 
         if (files.length === 0) {
             uploadMessage.textContent = "Please select at least one PDF.";
@@ -386,7 +1022,6 @@ if (uploadForm) {
         }
 
         const formData = new FormData();
-
         files.forEach(file => {
             formData.append("files", file);
         });
@@ -396,30 +1031,23 @@ if (uploadForm) {
         uploadResults.replaceChildren();
 
         try {
-            const response = await fetch(
-                "http://127.0.0.1:8000/upload",
-                {
-                    method: "POST",
-                    credentials: "include",
-                    body: formData
-                }
-            );
+            const response = await fetch(`${API_BASE}/upload`, {
+                method: "POST",
+                credentials: "include",
+                body: formData
+            });
 
             const result = await response.json();
 
             if (!response.ok) {
-                throw new Error(
-                    result.detail || "Unable to upload the PDFs."
-                );
+                throw new Error(result.detail || "Unable to upload the PDFs.");
             }
 
-            uploadMessage.textContent =
-                result.message || "Upload request completed.";
+            uploadMessage.textContent = result.message || "Upload completed successfully.";
 
             if (Array.isArray(result.files)) {
                 result.files.forEach(file => {
                     const item = document.createElement("p");
-
                     const filename = document.createElement("strong");
                     filename.textContent = file.filename || "PDF document";
 
@@ -433,12 +1061,10 @@ if (uploadForm) {
                     item.append(filename, status);
                     uploadResults.appendChild(item);
                 });
-            } else {
-                uploadMessage.textContent =
-                    "PDF upload completed successfully.";
             }
 
-            fileInput.value = "";
+            pdfFiles.value = "";
+            await loadAccessiblePDFs();
 
         } catch (error) {
             uploadMessage.textContent = error.message;
@@ -449,106 +1075,211 @@ if (uploadForm) {
 }
 
 
-const askForm = document.getElementById("askForm");
-const questionInput = document.getElementById("questionInput");
-const askButton = document.getElementById("askButton");
-const askMessage = document.getElementById("askMessage");
-const answerBox = document.getElementById("answerBox");
-const answerText = document.getElementById("answerText");
-const sqlDetails = document.getElementById("sqlDetails");
-const sqlText = document.getElementById("sqlText");
+function scrollToBottom() {
+    if (conversationArea) {
+        conversationArea.scrollTop = conversationArea.scrollHeight;
+    }
+}
 
+function appendUserMessage(text) {
+    if (!chatThread) return;
+    if (qaEmptyState) qaEmptyState.style.display = "none";
 
-askForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
+    const bubble = document.createElement("div");
+    bubble.className = "chat-bubble user-bubble";
 
-    const question = questionInput.value.trim();
+    const header = document.createElement("div");
+    header.className = "bubble-header";
+    header.textContent = "You";
 
-    if (!question) {
-        askMessage.style.color = "#b91c1c";
-        askMessage.textContent = "Please enter a question.";
-        return;
+    const content = document.createElement("div");
+    content.className = "bubble-text";
+    content.textContent = text;
+
+    bubble.append(header, content);
+    chatThread.appendChild(bubble);
+    scrollToBottom();
+}
+
+function appendAssistantMessage(text, sqlQuery = null) {
+    if (!chatThread) return;
+    if (qaEmptyState) qaEmptyState.style.display = "none";
+
+    const bubble = document.createElement("div");
+    bubble.className = "chat-bubble ai-bubble";
+
+    const header = document.createElement("div");
+    header.className = "bubble-header";
+    header.textContent = "DocuMind Assistant";
+    bubble.appendChild(header);
+
+    const content = document.createElement("div");
+    content.className = "bubble-text";
+    content.textContent = text;
+    bubble.appendChild(content);
+
+    if (sqlQuery) {
+        const details = document.createElement("details");
+        details.className = "sql-expandable";
+
+        const summary = document.createElement("summary");
+        summary.textContent = "View Generated SQL Query";
+        details.appendChild(summary);
+
+        const pre = document.createElement("pre");
+        pre.className = "bubble-sql";
+        pre.textContent = sqlQuery;
+        details.appendChild(pre);
+
+        bubble.appendChild(details);
     }
 
-    const selectedDatabaseId = document.getElementById("databaseSelector").value;
+    chatThread.appendChild(bubble);
+    scrollToBottom();
+}
 
-    if (!selectedDatabaseId) {
-        askMessage.style.color = "#b91c1c";
-        askMessage.textContent = "Please select a database.";
-        return;
-    }
+if (questionInput && askForm) {
+    questionInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            askForm.dispatchEvent(new Event("submit", { cancelable: true }));
+        }
+    });
+}
 
-    const payload = {
-        question: question,
-        database_id: selectedDatabaseId
-    };
+if (askForm) {
+    askForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
 
-    askButton.disabled = true;
-    askButton.textContent = "Processing...";
-    askMessage.style.color = "#3568e8";
-    askMessage.textContent = "Analyzing question and generating SQL...";
-    answerBox.style.display = "none";
-    if (sqlDetails) {
-        sqlDetails.style.display = "none";
-        sqlDetails.removeAttribute("open");
-    }
+        const question = questionInput.value.trim();
 
-    // Progressive status updates for better user feedback
-    const progressTimers = [
-        setTimeout(() => {
-            if (askButton.disabled) {
-                askMessage.textContent = "Executing database query...";
-            }
-        }, 2500),
-        setTimeout(() => {
-            if (askButton.disabled) {
-                askMessage.textContent = "Generating natural language answer...";
-            }
-        }, 5000)
-    ];
-
-    try {
-        const response = await fetch(`${API_BASE}/ask-database`, {
-            method: "POST",
-            credentials: "include",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify(payload)
-        });
-
-        const result = await response.json();
-
-        if (!response.ok) {
-            throw new Error(
-                result.detail || result.message || "Could not answer your question."
-            );
+        if (!question) {
+            askMessage.style.color = "#b91c1c";
+            askMessage.textContent = "Please enter a question.";
+            return;
         }
 
-        answerText.textContent = result.answer;
+        const selectedDatabaseId = databaseSelector ? databaseSelector.value : "";
+        const selectedDatabaseName = (databaseSelector && databaseSelector.selectedIndex >= 0)
+            ? (databaseSelector.options[databaseSelector.selectedIndex].textContent || "").trim()
+            : "";
+        const isStudentRagDb = selectedDatabaseName.toLowerCase().includes("student") || selectedDatabaseName.toLowerCase() === "rag";
+        const selectedPdfId = pdfSelector && pdfSelector.value ? parseInt(pdfSelector.value, 10) : null;
 
-        if (result.sql_query && sqlDetails && sqlText) {
-            sqlText.textContent = result.sql_query;
-            sqlDetails.style.display = "block";
+        // Render user question bubble and reset input box
+        appendUserMessage(question);
+        questionInput.value = "";
+
+        askButton.disabled = true;
+        if (answerBox) answerBox.style.display = "none";
+        if (sqlDetails) {
+            sqlDetails.style.display = "none";
+            sqlDetails.removeAttribute("open");
         }
 
-        answerBox.style.display = "block";
-        askMessage.style.color = "#15803d";
-        askMessage.textContent = "Answer generated successfully.";
+        // 1. Relational SQL Databases (e.g. Netflix) -> /ask-database
+        if (selectedDatabaseId && !isStudentRagDb) {
+            askButton.textContent = "Processing...";
+            askMessage.style.color = "#3568e8";
+            askMessage.textContent = "Analyzing question and generating SQL...";
 
-    } catch (error) {
-        console.error("Question request failed:", error);
-        askMessage.style.color = "#b91c1c";
-        askMessage.textContent = error.message || "Something went wrong.";
-    } finally {
-        progressTimers.forEach(timer => clearTimeout(timer));
-        askButton.disabled = false;
-        askButton.textContent = "Ask Question";
-    }
-});
+            const progressTimers = [
+                setTimeout(() => {
+                    if (askButton.disabled) askMessage.textContent = "Executing database query...";
+                }, 2500),
+                setTimeout(() => {
+                    if (askButton.disabled) askMessage.textContent = "Generating natural language answer...";
+                }, 5000)
+            ];
+
+            try {
+                const response = await fetch(`${API_BASE}/ask-database`, {
+                    method: "POST",
+                    credentials: "include",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        database_id: selectedDatabaseId,
+                        question: question
+                    })
+                });
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(result.detail || result.message || "Could not answer your question.");
+                }
+
+                appendAssistantMessage(result.answer, result.sql_query);
+
+                if (answerText) answerText.textContent = result.answer;
+                if (result.sql_query && sqlDetails && sqlText) {
+                    sqlText.textContent = result.sql_query;
+                    sqlDetails.style.display = "block";
+                }
+                if (answerBox) answerBox.style.display = "block";
+
+                askMessage.style.color = "#15803d";
+                askMessage.textContent = "Answer generated successfully.";
+
+            } catch (error) {
+                console.error("Database question failed:", error);
+                askMessage.style.color = "#b91c1c";
+                askMessage.textContent = error.message || "Something went wrong.";
+            } finally {
+                progressTimers.forEach(timer => clearTimeout(timer));
+                askButton.disabled = false;
+                askButton.textContent = "Ask";
+                scrollToBottom();
+            }
+            return;
+        }
+
+        // 2. Student Database / Document RAG Pipeline -> /ask
+        askButton.textContent = "Searching...";
+        askMessage.style.color = "#3568e8";
+        askMessage.textContent = (selectedDatabaseId && isStudentRagDb)
+            ? "Searching documents in Student database..."
+            : "Searching your accessible documents...";
+
+        try {
+            const response = await fetch(`${API_BASE}/ask`, {
+                method: "POST",
+                credentials: "include",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    question: question,
+                    pdf_id: selectedPdfId,
+                    database_id: selectedDatabaseId || null
+                })
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.detail || result.message || "Could not answer your question.");
+            }
+
+            appendAssistantMessage(result.answer);
+
+            if (answerText) answerText.textContent = result.answer;
+            if (answerBox) answerBox.style.display = "block";
+
+            askMessage.style.color = "#15803d";
+            askMessage.textContent = "Answer generated successfully.";
+
+        } catch (error) {
+            console.error("Document question failed:", error);
+            askMessage.style.color = "#b91c1c";
+            askMessage.textContent = error.message || "Could not answer your question.";
+        } finally {
+            askButton.disabled = false;
+            askButton.textContent = "Ask";
+            scrollToBottom();
+        }
+    });
+}
 
 
-const databaseForm = document.getElementById("databaseForm");
 if (databaseForm) {
     databaseForm.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -580,9 +1311,7 @@ if (databaseForm) {
         try {
             const response = await fetch(`${API_BASE}/admin/databases`, {
                 method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
+                headers: { "Content-Type": "application/json" },
                 credentials: "include",
                 body: JSON.stringify(payload)
             });
@@ -599,7 +1328,6 @@ if (databaseForm) {
             const portInput = document.getElementById("databasePort");
             if (portInput) portInput.value = "5432";
 
-            // Refresh the database dropdown so the newly registered DB appears immediately
             await loadAccessibleDatabases();
 
         } catch (error) {
@@ -611,3 +1339,14 @@ if (databaseForm) {
         }
     });
 }
+
+
+window.addEventListener("pageshow", async (event) => {
+    await checkLoginSession();
+});
+
+window.addEventListener("popstate", async () => {
+    await checkLoginSession();
+});
+
+checkLoginSession();
