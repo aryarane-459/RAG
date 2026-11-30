@@ -6,6 +6,7 @@ from jose import jwt, JWTError
 from fastapi.middleware.cors import CORSMiddleware
 from qdrant_client.models import Filter,MatchValue,FieldCondition,SearchParams
 import os 
+import re 
 import hmac
 import hashlib
 from email_service import send_otp_email, send_password_reset_otp_email
@@ -1429,6 +1430,90 @@ def backfill_qdrant_chunk_ids():
         conn.close()
 
 
+def extract_marks(question: str) -> int | None:
+    """
+    Extracts examination marks specified in the user's question.
+    Handles patterns such as:
+    - 'for 2 marks', 'for 7 marks', 'for 8 marks'
+    - '2 marks', '7 mark', '8 marks'
+    - '[2 marks]', '(7 marks)', '(8m)', '[5m]'
+    - 'worth 7 marks', 'carrying 5 marks'
+    """
+    if not question:
+        return None
+
+    patterns = [
+        r'(?:for|worth|carrying|of)?\s*\[?\s*\(?\s*(\d{1,2})\s*(?:marks?|mark|m)\b\)?\]?',
+        r'\b(\d{1,2})\s*(?:marks?|mark)\b'
+    ]
+    for pattern in patterns:
+        match = re.search(pattern, question, re.IGNORECASE)
+        if match:
+            try:
+                m = int(match.group(1))
+                if 1 <= m <= 20:
+                    return m
+            except ValueError:
+                pass
+    return None
+
+
+def build_marks_guidance(marks: int | None) -> str:
+    """
+    Builds strict marks-based word count and structural guidelines following university exam standards.
+    """
+    if marks is None:
+        return (
+            "- MARKS ALLOTMENT: Not explicitly specified.\n"
+            "- TARGET LENGTH: Appropriate academic depth based on question complexity (approx. 80–140 words).\n"
+            "- STRUCTURE: Answer directly using complete, grammatically sound sentences, logical paragraphs, and bullet points where helpful."
+        )
+    elif marks <= 2:
+        return (
+            "- MARKS ALLOTMENT: 2 marks.\n"
+            "- TARGET LENGTH: 40–60 words (STRICT CEILING: 60 words).\n"
+            "- DEPTH & STRUCTURE: Provide a direct 2 to 3 sentence academic definition or core concept in complete sentences without subheadings, boilerplate, or introductory filler. Keep total length strictly between 40 and 60 words."
+        )
+    elif marks == 3:
+        return (
+            "- MARKS ALLOTMENT: 3 marks.\n"
+            "- TARGET LENGTH: 60–90 words (STRICT CEILING: under 90 words).\n"
+            "- DEPTH & STRUCTURE: Provide a brief definition sentence followed by 2–3 short, focused bullet points. Keep total length strictly between 60 and 90 words."
+        )
+    elif marks <= 5:
+        return (
+            f"- MARKS ALLOTMENT: {marks} marks.\n"
+            "- TARGET LENGTH: 110–150 words (STRICT LIMIT: between 110 and 150 words).\n"
+            "- DEPTH & STRUCTURE: Provide a concise, structured answer:\n"
+            "  * A 2-sentence Overview / Aim explaining the concept (~35 words).\n"
+            "  * A brief 4-step Algorithm summary (~60 words).\n"
+            "  * Mathematical Formula & Representation (~30 words).\n"
+            "STRICT CEILING: Do NOT write more than 145 words. Count your words carefully."
+        )
+    elif marks <= 7:
+        return (
+            f"- MARKS ALLOTMENT: {marks} marks.\n"
+            "- TARGET LENGTH: 180–220 words (STRICT LIMIT: between 180 and 220 words).\n"
+            "- DEPTH & STRUCTURE: Provide a structured academic answer of approximately 190–200 words divided into 4 concise sections:\n"
+            "  * ### Introduction & Aim: 2 concise sentences explaining the purpose (~35 words).\n"
+            "  * ### Core Representation: 2 concise sentences on binary/prosodic mapping (~35 words).\n"
+            "  * ### Algorithm Steps: 5 brief numbered steps (~65 words).\n"
+            "  * ### Significance & Formula: 2 concise sentences stating formula N = 2^n and practical significance (~40 words).\n"
+            "STRICT CEILING: Do NOT exceed 210 words. Keep descriptions concise so the total stays strictly within 180–220 words."
+        )
+    else:
+        return (
+            f"- MARKS ALLOTMENT: {marks} marks.\n"
+            "- TARGET LENGTH: 200–250 words (STRICT CEILING: under 250 words).\n"
+            "- DEPTH & STRUCTURE: Provide an extensive, comprehensive university examination response of approximately 210–235 words structured with:\n"
+            "  * ### Introduction & Background: Definition, context, and purpose.\n"
+            "  * ### Architecture & Elements: Thorough breakdown of architectural layers, modules, or elements.\n"
+            "  * ### Working & Algorithm Flow: Detailed step-by-step functioning and operational logic.\n"
+            "  * ### Technical Details & Analysis: Concrete mathematical formulas, parameters, tables, or implementation details.\n"
+            "STRICT CEILING: Do NOT exceed 250 words. Elaborate on available facts to achieve the 200–250 word target without hallucination."
+        )
+
+
 def execute_rag_pipeline(
     question: str,
     current_user: dict,
@@ -1589,17 +1674,28 @@ def execute_rag_pipeline(
                 "chunks_used": 0
             }
 
-        prompt = f"""You are DocuMind, an intelligent question-answering assistant.
+        detected_marks = extract_marks(question)
+        marks_guidance = build_marks_guidance(detected_marks)
+
+        prompt = f"""You are DocuMind, an intelligent academic examination assistant.
 
 Your task is to answer the user's question using ONLY the provided document excerpts below.
 
 CRITICAL INSTRUCTIONS:
-1. STRICTLY CONTEXT-BOUND: Base your answer ONLY on the provided excerpts. Do NOT use external facts or invent information not supported by the excerpts. Understand the user's intent and match terms flexibly (e.g., "Experiment 8" matches "Experiment No. 08" or "Exp 8", "Student" matches student details).
-2. DIRECT AND FACTUAL: Answer directly, clearly, and concisely what the user has asked. Combine multiple relevant excerpts when necessary to provide a complete answer.
-3. INSUFFICIENT INFORMATION: If the provided excerpts do not contain the answer, or if the information is genuinely insufficient to answer the question, you MUST respond EXACTLY with:
+1. STRICT CONTEXT GROUNDING: Base your answer strictly on the provided excerpts. Do NOT assume, extrapolate, or introduce external facts. Understand the user's intent and match terms flexibly (e.g., "Experiment 8" matches "Experiment No. 08" or "Exp 8", "Student" matches student details).
+2. INSUFFICIENT INFORMATION: If the provided excerpts do not contain sufficient information to answer the question, you MUST respond EXACTLY with:
 "I could not find sufficient information in the available documents to answer this question."
-Do NOT attempt to guess, hypothesize, or fabricate answers.
-4. IRRELEVANT DETAILS: Do not let irrelevant context influence the answer. Only include details that directly address the question.
+Do NOT provide explanations, apologies, or filler when information is missing.
+3. ACADEMIC WRITING & FORMATTING:
+- Use complete, grammatically sound, well-punctuated sentences.
+- Maintain logical flow between points with appropriate paragraph spacing.
+- Use section headings (e.g. ### Overview, ### Architecture, ### Algorithm), bullet points, numbered steps, or markdown tables wherever helpful.
+- Highlight key technical terms using bold text (e.g. **Pingala**, **Laghu**, **Guru**).
+- Avoid conversational filler (such as "Sure, here is the answer", "Based on the text").
+4. MARKS-BASED ANSWER LENGTH & DEPTH:
+{marks_guidance}
+- IMPORTANT: Ensure the final answer length closely adheres to the target word-count range for the specified marks.
+- NEVER compromise factual accuracy or invent imaginary facts to satisfy a word count. If the context contains limited facts, state all relevant facts clearly and accurately without hallucination.
 
 DOCUMENT EXCERPTS:
 {context}
@@ -1613,9 +1709,8 @@ ANSWER:"""
             model="llama3.2",
             prompt=prompt,
             options={
-                "temperature": 0,
-                "seed": 42,
-                "top_p": 1
+                "temperature": 0.1,
+                "seed": 42
             }
         )
 
@@ -1648,6 +1743,7 @@ ANSWER:"""
             "pdfs_searched": pdf_ids_to_search,
             "question": question,
             "answer": answer,
+            "marks": detected_marks,
             "chunks_used": len(context_parts)
         }
 

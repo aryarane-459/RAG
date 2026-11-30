@@ -89,10 +89,6 @@ const databaseSelector = document.getElementById("databaseSelector");
 const questionInput = document.getElementById("questionInput");
 const askButton = document.getElementById("askButton");
 const askMessage = document.getElementById("askMessage");
-const answerBox = document.getElementById("answerBox");
-const answerText = document.getElementById("answerText");
-const sqlDetails = document.getElementById("sqlDetails");
-const sqlText = document.getElementById("sqlText");
 const conversationArea = document.getElementById("conversationArea");
 const qaEmptyState = document.getElementById("qaEmptyState");
 const chatThread = document.getElementById("chatThread");
@@ -1045,6 +1041,138 @@ function appendUserMessage(text) {
     scrollToBottom();
 }
 
+function formatAssistantMarkdown(rawText) {
+    if (!rawText) return "";
+
+    const escapeHtml = (str) =>
+        str.replace(/&/g, "&amp;")
+           .replace(/</g, "&lt;")
+           .replace(/>/g, "&gt;")
+           .replace(/"/g, "&quot;")
+           .replace(/'/g, "&#039;");
+
+    const trimmed = rawText.trim();
+    if (trimmed === "I could not find sufficient information in the available documents to answer this question.") {
+        return `<p class="refusal-text">${escapeHtml(trimmed)}</p>`;
+    }
+
+    const lines = trimmed.split("\n");
+    let html = "";
+    let inList = null;
+    let inTable = false;
+    let tableRows = [];
+
+    const flushTable = () => {
+        if (!inTable || tableRows.length === 0) {
+            inTable = false;
+            tableRows = [];
+            return;
+        }
+        html += '<div class="table-responsive"><table class="bubble-table">';
+        let headerDone = false;
+        for (let i = 0; i < tableRows.length; i++) {
+            const row = tableRows[i];
+            if (row.every(cell => /^[-:\s]+$/.test(cell))) {
+                continue;
+            }
+            if (!headerDone) {
+                html += '<thead><tr>' + row.map(c => `<th>${c}</th>`).join('') + '</tr></thead><tbody>';
+                headerDone = true;
+            } else {
+                html += '<tr>' + row.map(c => `<td>${c}</td>`).join('') + '</tr>';
+            }
+        }
+        if (headerDone) html += '</tbody>';
+        html += '</table></div>';
+        inTable = false;
+        tableRows = [];
+    };
+
+    const flushList = () => {
+        if (inList) {
+            html += `</${inList}>`;
+            inList = null;
+        }
+    };
+
+    const formatInline = (text) => {
+        let escaped = escapeHtml(text);
+        escaped = escaped.replace(/`([^`]+)`/g, '<code>$1</code>');
+        escaped = escaped.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        escaped = escaped.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+        return escaped;
+    };
+
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+
+        if (!line) {
+            flushTable();
+            flushList();
+            continue;
+        }
+
+        if (line.startsWith("|") && line.endsWith("|")) {
+            flushList();
+            inTable = true;
+            const cells = line.slice(1, -1).split("|").map(c => formatInline(c.trim()));
+            tableRows.push(cells);
+            continue;
+        } else {
+            flushTable();
+        }
+
+        if (line.startsWith("#### ")) {
+            flushList();
+            html += `<h5>${formatInline(line.substring(5))}</h5>`;
+            continue;
+        }
+        if (line.startsWith("### ")) {
+            flushList();
+            html += `<h4>${formatInline(line.substring(4))}</h4>`;
+            continue;
+        }
+        if (line.startsWith("## ")) {
+            flushList();
+            html += `<h3>${formatInline(line.substring(3))}</h3>`;
+            continue;
+        }
+        if (line.startsWith("# ")) {
+            flushList();
+            html += `<h3>${formatInline(line.substring(2))}</h3>`;
+            continue;
+        }
+
+        if (/^[-*]\s+/.test(line)) {
+            if (inList !== "ul") {
+                flushList();
+                html += '<ul class="bubble-list">';
+                inList = "ul";
+            }
+            html += `<li>${formatInline(line.replace(/^[-*]\s+/, ""))}</li>`;
+            continue;
+        }
+
+        if (/^\d+\.\s+/.test(line)) {
+            if (inList !== "ol") {
+                flushList();
+                html += '<ol class="bubble-list">';
+                inList = "ol";
+            }
+            html += `<li>${formatInline(line.replace(/^\d+\.\s+/, ""))}</li>`;
+            continue;
+        }
+
+        flushList();
+        html += `<p>${formatInline(line)}</p>`;
+    }
+
+    flushTable();
+    flushList();
+
+    return html;
+}
+
 function appendAssistantMessage(text, sqlQuery = null) {
     if (!chatThread) return;
     if (qaEmptyState) qaEmptyState.style.display = "none";
@@ -1059,7 +1187,7 @@ function appendAssistantMessage(text, sqlQuery = null) {
 
     const content = document.createElement("div");
     content.className = "bubble-text";
-    content.textContent = text;
+    content.innerHTML = formatAssistantMarkdown(text);
     bubble.appendChild(content);
 
     if (sqlQuery) {
@@ -1114,11 +1242,6 @@ if (askForm) {
         questionInput.value = "";
 
         askButton.disabled = true;
-        if (answerBox) answerBox.style.display = "none";
-        if (sqlDetails) {
-            sqlDetails.style.display = "none";
-            sqlDetails.removeAttribute("open");
-        }
 
         if (selectedDatabaseId && !isStudentRagDb) {
             askButton.textContent = "Processing...";
@@ -1152,13 +1275,6 @@ if (askForm) {
                 }
 
                 appendAssistantMessage(result.answer, result.sql_query);
-
-                if (answerText) answerText.textContent = result.answer;
-                if (result.sql_query && sqlDetails && sqlText) {
-                    sqlText.textContent = result.sql_query;
-                    sqlDetails.style.display = "block";
-                }
-                if (answerBox) answerBox.style.display = "block";
 
                 askMessage.style.color = "#15803d";
                 askMessage.textContent = "Answer generated successfully.";
@@ -1201,9 +1317,6 @@ if (askForm) {
             }
 
             appendAssistantMessage(result.answer);
-
-            if (answerText) answerText.textContent = result.answer;
-            if (answerBox) answerBox.style.display = "block";
 
             askMessage.style.color = "#15803d";
             askMessage.textContent = "Answer generated successfully.";

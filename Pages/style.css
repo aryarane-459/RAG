@@ -1331,6 +1331,102 @@ button {
     font-weight: 700;
 }
 
+.bubble-text {
+    color: #1e293b;
+    font-size: 14px;
+    line-height: 1.65;
+    word-break: break-word;
+}
+
+.bubble-text p {
+    margin: 0 0 10px 0;
+}
+
+.bubble-text p:last-child {
+    margin-bottom: 0;
+}
+
+.bubble-text h3 {
+    margin: 14px 0 6px 0;
+    color: #0f172a;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.bubble-text h4 {
+    margin: 12px 0 6px 0;
+    color: #1e293b;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.bubble-text h5 {
+    margin: 10px 0 4px 0;
+    color: #334155;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.bubble-text ul.bubble-list,
+.bubble-text ol.bubble-list {
+    margin: 6px 0 10px 22px;
+    padding: 0;
+}
+
+.bubble-text li {
+    margin-bottom: 5px;
+    line-height: 1.55;
+}
+
+.bubble-text .table-responsive {
+    overflow-x: auto;
+    margin: 12px 0;
+}
+
+.bubble-text table.bubble-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    background: #ffffff;
+}
+
+.bubble-text table.bubble-table th,
+.bubble-text table.bubble-table td {
+    border: 1px solid #cbd5e1;
+    padding: 8px 12px;
+    text-align: left;
+}
+
+.bubble-text table.bubble-table th {
+    background: #f1f5f9;
+    font-weight: 600;
+    color: #0f172a;
+}
+
+.bubble-text table.bubble-table tr:nth-child(even) {
+    background: #f8fafc;
+}
+
+.bubble-text code {
+    background: #f1f5f9;
+    padding: 2px 5px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.9em;
+    color: #0f172a;
+}
+
+.bubble-text strong {
+    color: #0f172a;
+    font-weight: 600;
+}
+
+.bubble-text .refusal-text {
+    color: #475569;
+    font-style: italic;
+    margin: 0;
+}
+
 .chat-bubble .sql-expandable {
     margin-top: 12px;
     background: #ffffff;
