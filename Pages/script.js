@@ -2,12 +2,10 @@ const API_BASE = (window.location.hostname === "localhost")
     ? "http://localhost:8000"
     : "http://127.0.0.1:8000";
 
-// --- Global State ---
 let currentUserRole = null;
 let currentUserEmail = null;
 let currentUserId = null;
 
-// --- DOM Elements ---
 const appSidebar = document.getElementById("appSidebar");
 const appTopbar = document.getElementById("appTopbar");
 const topbarBreadcrumb = document.getElementById("topbarBreadcrumb");
@@ -38,7 +36,6 @@ const otpForm = document.getElementById("otpForm");
 const otpInput = document.getElementById("otp");
 const verifyOtpButton = document.getElementById("verifyOtpButton");
 
-// Forgot Password Flow Elements
 const forgotPasswordForm = document.getElementById("forgotPasswordForm");
 const forgotEmail = document.getElementById("forgotEmail");
 const sendResetOtpBtn = document.getElementById("sendResetOtpBtn");
@@ -64,26 +61,22 @@ const backToLoginFromReset = document.getElementById("backToLoginFromReset");
 let currentResetEmail = "";
 let currentResetToken = "";
 
-// Admin Pages
 const databasesPage = document.getElementById("databasesPage");
 const createUsersPage = document.getElementById("createUsersPage");
 const grantAccessPage = document.getElementById("grantAccessPage");
 
-// Create User Form
 const createUserForm = document.getElementById("createUserForm");
 const newUserEmail = document.getElementById("newUserEmail");
 const newUserPassword = document.getElementById("newUserPassword");
 const newUserRole = document.getElementById("newUserRole");
 const createUserMessage = document.getElementById("createUserMessage");
 
-// Grant Access Form
 const grantAccessForm = document.getElementById("grantAccessForm");
 const grantUserEmail = document.getElementById("grantUserEmail");
 const grantPdfSelect = document.getElementById("grantPdfSelect");
 const grantAccessMessage = document.getElementById("grantAccessMessage");
 const grantAccessBtn = document.getElementById("grantAccessBtn");
 
-// Upload & Ask
 const uploadForm = document.getElementById("uploadForm");
 const pdfFiles = document.getElementById("pdfFiles");
 const uploadButton = document.getElementById("uploadButton");
@@ -107,22 +100,17 @@ const chatThread = document.getElementById("chatThread");
 const databaseForm = document.getElementById("databaseForm");
 
 
-// =========================================================
-// 1. View & UI State Management
-// =========================================================
 
 function showUnauthenticatedView() {
     currentUserRole = null;
     currentUserEmail = null;
     currentUserId = null;
 
-    // Completely hide sidebar & topbar on login page
     if (appSidebar) appSidebar.style.display = "none";
     if (appTopbar) appTopbar.style.display = "none";
     if (workspaceSection) workspaceSection.style.display = "none";
     if (adminSection) adminSection.style.display = "none";
 
-    // Show landing login page
     if (landingLayout) landingLayout.style.display = "grid";
     if (loginForm) loginForm.style.display = "block";
     if (otpForm) otpForm.style.display = "none";
@@ -132,7 +120,6 @@ function showUnauthenticatedView() {
     currentResetEmail = "";
     currentResetToken = "";
 
-    // Profile menu state
     if (profileUserText) profileUserText.textContent = "Not signed in";
     if (profileLogin) profileLogin.style.display = "block";
     if (profileLogout) profileLogout.style.display = "none";
@@ -148,7 +135,6 @@ function showUserWorkspace() {
         topbarBreadcrumb.innerHTML = `DocuMind <span>/</span> Workspace`;
     }
 
-    // Update active nav button
     document.querySelectorAll(".nav-item").forEach(item => {
         item.classList.toggle("active", item.dataset.page === "workspace");
     });
@@ -159,7 +145,6 @@ function showAdminPage(pageName) {
     if (workspaceSection) workspaceSection.style.display = "none";
     if (adminSection) adminSection.style.display = "block";
 
-    // Hide all admin sub-pages first
     document.querySelectorAll(".admin-page").forEach(page => {
         page.style.display = "none";
     });
@@ -172,21 +157,15 @@ function showAdminPage(pageName) {
         if (topbarBreadcrumb) topbarBreadcrumb.innerHTML = `DocuMind <span>/</span> Grant Access`;
         loadAdminDocumentsForGrant();
     } else if (createUsersPage) {
-        // Default admin page: create-users
         createUsersPage.style.display = "block";
         if (topbarBreadcrumb) topbarBreadcrumb.innerHTML = `DocuMind <span>/</span> Create Users`;
     }
 
-    // Update active nav button
     document.querySelectorAll(".nav-item").forEach(item => {
         item.classList.toggle("active", item.dataset.page === pageName);
     });
 }
 
-
-// =========================================================
-// 2. Session Check & Role-Based Routing
-// =========================================================
 
 async function checkLoginSession() {
     try {
@@ -205,12 +184,10 @@ async function checkLoginSession() {
         currentUserEmail = result.email || null;
         currentUserId = result.uid || null;
 
-        // Show sidebar and topbar
         if (appSidebar) appSidebar.style.display = "flex";
         if (appTopbar) appTopbar.style.display = "flex";
         if (landingLayout) landingLayout.style.display = "none";
 
-        // Update topbar profile info
         if (profileUserText) {
             profileUserText.textContent = currentUserEmail
                 ? `${currentUserEmail} (${currentUserRole})`
@@ -220,32 +197,28 @@ async function checkLoginSession() {
         if (profileLogout) profileLogout.style.display = "block";
 
         if (currentUserRole === "admin") {
-            // ADMIN DASHBOARD
+
             if (sidebarHeading) sidebarHeading.textContent = "ADMINISTRATION";
             if (sidebarFooterRole) sidebarFooterRole.textContent = "Admin Console";
 
-            // Show admin nav items
             document.querySelectorAll(".admin-only").forEach(el => {
                 el.style.display = "flex";
             });
 
-            // Redirect admin to Admin Dashboard
             showAdminPage("create-users");
             loadAdminDocumentsForGrant();
             loadAccessibleDatabases();
             loadAccessiblePDFs();
 
         } else {
-            // NORMAL USER DASHBOARD
+
             if (sidebarHeading) sidebarHeading.textContent = "WORKSPACE";
             if (sidebarFooterRole) sidebarFooterRole.textContent = `${currentUserRole}`;
 
-            // Strictly hide admin-only nav items for normal users
             document.querySelectorAll(".admin-only").forEach(el => {
                 el.style.display = "none";
             });
 
-            // Redirect normal user to User Dashboard (Workspace)
             showUserWorkspace();
             loadAccessibleDatabases();
             loadAccessiblePDFs();
@@ -258,9 +231,6 @@ async function checkLoginSession() {
 }
 
 
-// =========================================================
-// 3. Logout Functionality
-// =========================================================
 
 async function handleLogout() {
     try {
@@ -276,7 +246,6 @@ async function handleLogout() {
             formMessage.style.color = "#169c6b";
             formMessage.textContent = "You have been logged out successfully.";
         }
-        // Prevent navigating back to protected pages
         window.history.replaceState({}, document.title, window.location.pathname);
     }
 }
@@ -292,9 +261,6 @@ if (profileLogout) {
 }
 
 
-// =========================================================
-// 4. Sidebar Navigation
-// =========================================================
 
 document.querySelectorAll(".nav-item").forEach(button => {
     button.addEventListener("click", (e) => {
@@ -307,7 +273,6 @@ document.querySelectorAll(".nav-item").forEach(button => {
 
         const page = button.dataset.page;
 
-        // Security check on client side
         if (["grant-access", "create-users"].includes(page) && currentUserRole !== "admin") {
             return;
         }
@@ -331,10 +296,6 @@ document.querySelectorAll(".nav-item").forEach(button => {
     });
 });
 
-
-// =========================================================
-// 5. Authentication (Login & OTP Verification)
-// =========================================================
 
 if (togglePassword && passwordInput) {
     togglePassword.addEventListener("click", () => {
@@ -460,9 +421,6 @@ if (otpForm) {
     });
 }
 
-// =========================================================
-// 5b. Forgot Password & OTP Password Reset (Normal User Only)
-// =========================================================
 
 function showLoginStep() {
     if (forgotPasswordForm) forgotPasswordForm.style.display = "none";
@@ -558,7 +516,6 @@ if (toggleConfirmPassword && confirmNewPassword) {
     });
 }
 
-// 1. Submit email to request OTP
 if (forgotPasswordForm) {
     forgotPasswordForm.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -610,7 +567,6 @@ if (forgotPasswordForm) {
     });
 }
 
-// 2. Resend OTP button
 if (resendResetOtpBtn) {
     resendResetOtpBtn.addEventListener("click", async () => {
         if (!currentResetEmail) {
@@ -654,7 +610,6 @@ if (resendResetOtpBtn) {
     });
 }
 
-// 3. Verify OTP
 if (forgotOtpForm) {
     forgotOtpForm.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -709,7 +664,6 @@ if (forgotOtpForm) {
     });
 }
 
-// 4. Reset Password
 if (resetPasswordForm) {
     resetPasswordForm.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -784,11 +738,6 @@ if (resetPasswordForm) {
     });
 }
 
-
-// =========================================================
-// 6. Admin: Create New User
-// =========================================================
-
 if (createUserForm) {
     createUserForm.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -845,11 +794,6 @@ if (createUserForm) {
         }
     });
 }
-
-
-// =========================================================
-// 7. Admin: Grant Access to Documents
-// =========================================================
 
 async function loadAdminDocumentsForGrant() {
     if (!grantPdfSelect) return;
@@ -1166,7 +1110,6 @@ if (askForm) {
         const isStudentRagDb = selectedDatabaseName.toLowerCase().includes("student") || selectedDatabaseName.toLowerCase() === "rag";
         const selectedPdfId = pdfSelector && pdfSelector.value ? parseInt(pdfSelector.value, 10) : null;
 
-        // Render user question bubble and reset input box
         appendUserMessage(question);
         questionInput.value = "";
 
@@ -1177,7 +1120,6 @@ if (askForm) {
             sqlDetails.removeAttribute("open");
         }
 
-        // 1. Relational SQL Databases (e.g. Netflix) -> /ask-database
         if (selectedDatabaseId && !isStudentRagDb) {
             askButton.textContent = "Processing...";
             askMessage.style.color = "#3568e8";
@@ -1234,7 +1176,6 @@ if (askForm) {
             return;
         }
 
-        // 2. Student Database / Document RAG Pipeline -> /ask
         askButton.textContent = "Searching...";
         askMessage.style.color = "#3568e8";
         askMessage.textContent = (selectedDatabaseId && isStudentRagDb)

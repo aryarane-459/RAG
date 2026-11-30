@@ -12,8 +12,7 @@ from fastapi import HTTPException
 from database import get_db_connection
 from encryption import decrypt_password
 
-# Schema cache with TTL
-# Key: database_id -> {"schema_text": str, "allowed_tables": set, "table_columns": dict, "timestamp": float}
+
 _SCHEMA_CACHE = {}
 SCHEMA_CACHE_TTL_SECONDS = 600  # 10 minutes
 
@@ -49,7 +48,6 @@ def get_target_db_credentials(database_id: str, current_user: dict) -> dict:
     conn = get_db_connection()
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            # 1. Check access rights
             if user_role != "admin":
                 cur.execute(
                     """
@@ -76,7 +74,6 @@ def get_target_db_credentials(database_id: str, current_user: dict) -> dict:
                             detail="You do not have permission to access this database."
                         )
 
-            # 2. Fetch database connection information
             cur.execute(
                 """
                 SELECT database_id, database_name, db_type, host, port, db_name, db_username, encrypted_password, is_active
@@ -99,7 +96,6 @@ def get_target_db_credentials(database_id: str, current_user: dict) -> dict:
                     detail="This database is currently marked as inactive."
                 )
 
-            # Decrypt password
             decrypted_pass = decrypt_password(db_record["encrypted_password"])
 
             return {
@@ -130,7 +126,6 @@ def extract_database_schema(db_params: dict, database_id: str = None) -> tuple[s
         if now - entry["timestamp"] < SCHEMA_CACHE_TTL_SECONDS:
             return entry["schema_text"], entry["allowed_tables"], entry["table_columns"]
 
-    # Connect to target DB
     try:
         conn = psycopg2.connect(
             host=db_params["host"],
@@ -148,7 +143,6 @@ def extract_database_schema(db_params: dict, database_id: str = None) -> tuple[s
 
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            # 1. Fetch tables and columns
             cur.execute(
                 """
                 SELECT 
@@ -167,7 +161,6 @@ def extract_database_schema(db_params: dict, database_id: str = None) -> tuple[s
             )
             cols = cur.fetchall()
 
-            # 2. Fetch primary keys
             cur.execute(
                 """
                 SELECT
@@ -183,7 +176,6 @@ def extract_database_schema(db_params: dict, database_id: str = None) -> tuple[s
             )
             pks = cur.fetchall()
 
-            # 3. Fetch foreign keys
             cur.execute(
                 """
                 SELECT
@@ -218,7 +210,6 @@ def extract_database_schema(db_params: dict, database_id: str = None) -> tuple[s
             detail="Target database contains no public base tables."
         )
 
-    # Process structure
     table_pks = {}
     for pk in pks:
         tname = pk["table_name"]
@@ -246,7 +237,6 @@ def extract_database_schema(db_params: dict, database_id: str = None) -> tuple[s
             tables_dict[tname] = []
         tables_dict[tname].append(f"{col_name} ({dtype})")
 
-    # Format schema string
     lines = [f"Database Schema for '{db_params['dbname']}':\n"]
     for tname, columns in tables_dict.items():
         lines.append(f"Table: {tname}")
@@ -261,7 +251,6 @@ def extract_database_schema(db_params: dict, database_id: str = None) -> tuple[s
 
     schema_text = "\n".join(lines)
 
-    # Save to cache
     _SCHEMA_CACHE[cache_key] = {
         "schema_text": schema_text,
         "allowed_tables": allowed_tables,
@@ -294,11 +283,9 @@ def validate_sql(sql_str: str, allowed_tables: set[str], max_limit: int = 100) -
 
     expression = parsed[0]
 
-    # Verify root expression is a SELECT or UNION of SELECTs
     if not isinstance(expression, (exp.Select, exp.Union)):
         raise ValueError("Security violation: Only read-only SELECT queries are allowed.")
 
-    # Check for any modifying or dangerous expressions anywhere in the AST
     forbidden_types = (
         exp.Insert,
         exp.Update,
@@ -319,7 +306,6 @@ def validate_sql(sql_str: str, allowed_tables: set[str], max_limit: int = 100) -
         if isinstance(node, forbidden_types):
             raise ValueError(f"Security violation: Statement contains forbidden operation ({node.__class__.__name__}).")
 
-    # Validate table references against allowed_tables
     tables = [t.name.lower() for t in expression.find_all(exp.Table) if t.name]
     for table_name in tables:
         if table_name not in allowed_tables:
@@ -327,12 +313,10 @@ def validate_sql(sql_str: str, allowed_tables: set[str], max_limit: int = 100) -
                 f"Security violation: Table '{table_name}' is not in the allowed database schema."
             )
 
-    # Enforce LIMIT
     existing_limit = expression.args.get("limit")
     if existing_limit is None:
         expression = expression.limit(max_limit)
     else:
-        # Check if limit expression is an integer literal and cap it
         try:
             limit_val = int(existing_limit.expression.this)
             if limit_val > max_limit:
@@ -408,7 +392,6 @@ def execute_sql(
             password=db_params["password"],
             connect_timeout=5
         )
-        # Enforce read-only at the session level
         conn.set_session(readonly=True, autocommit=True)
     except Exception as e:
         raise HTTPException(
@@ -418,13 +401,12 @@ def execute_sql(
 
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            # Set query execution timeout
             cur.execute(f"SET statement_timeout = {int(timeout_ms)};")
             cur.execute(sql_query)
             rows = cur.fetchmany(max_rows)
             return _sanitize_rows(rows)
     except psycopg2.Error as e:
-        # Pass database error message back for correction or error handling
+
         error_msg = e.pgerror or str(e)
         raise RuntimeError(f"Database execution error: {error_msg}")
     finally:
@@ -485,7 +467,6 @@ def generate_nl_answer(
     """
     Generate natural language conversational answer based strictly on the retrieved database results.
     """
-    # Limit number of records shown to LLM to prevent prompt explosion
     sample_results = results[:50]
     results_str = json.dumps(sample_results, indent=2)
 
@@ -512,7 +493,6 @@ def generate_nl_answer(
         answer = response.get("response", "").strip()
         return answer
     except Exception as e:
-        # Fallback in case LLM answer generation fails
         if not results:
             return "No matching records were found in the database for your query."
         return f"Retrieved {len(results)} record(s) matching your question."
@@ -529,18 +509,14 @@ def process_nl2sql(database_id: str, question: str, current_user: dict) -> dict:
     6. Controlled 1-attempt SQL correction loop on error
     7. Natural language answer synthesis via Ollama
     """
-    # Step 1: Authorization and connection retrieval
     db_credentials = get_target_db_credentials(database_id, current_user)
 
-    # Step 2: Extract schema dynamically
     schema_text, allowed_tables, table_columns = extract_database_schema(
         db_credentials, database_id=database_id
     )
 
-    # Step 3: Generate SQL
     raw_sql, explanation = generate_sql(question, schema_text)
 
-    # Step 4: Validate SQL
     try:
         validated_sql = validate_sql(raw_sql, allowed_tables)
     except ValueError as ve:
@@ -549,14 +525,12 @@ def process_nl2sql(database_id: str, question: str, current_user: dict) -> dict:
             detail=f"Generated SQL failed security validation: {str(ve)}"
         )
 
-    # Step 5 & 6: Execute with 1-attempt controlled correction loop
     results = None
     executed_sql = validated_sql
 
     try:
         results = execute_sql(db_credentials, executed_sql)
     except RuntimeError as db_err:
-        # Controlled 1-attempt correction
         try:
             corrected_sql, corr_explanation = correct_sql(
                 question=question,
@@ -573,7 +547,6 @@ def process_nl2sql(database_id: str, question: str, current_user: dict) -> dict:
                 detail=f"Database query execution failed: {str(db_err)}"
             )
 
-    # Step 7: Generate natural language answer
     answer = generate_nl_answer(question, executed_sql, results)
 
     return {

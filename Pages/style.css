@@ -35,7 +35,6 @@ button {
     min-height: 100vh;
 }
 
-/* Sidebar */
 
 .sidebar {
     width: 245px;
@@ -118,7 +117,6 @@ button {
     font-size: 20px;
 }
 
-/* Sidebar bottom navigation (anchored to bottom-left) */
 .sidebar-bottom-nav {
     margin-top: auto;
     display: flex;
@@ -157,7 +155,6 @@ button {
     background: #58d6a3;
 }
 
-/* Main layout */
 
 .main-content {
     flex: 1;
@@ -244,8 +241,6 @@ button {
     padding: 9px;
 }
 
-/* Landing sections */
-
 .landing-layout {
     flex: 1;
     display: grid;
@@ -295,7 +290,6 @@ button {
     line-height: 1.9;
 }
 
-/* CSS document illustration */
 
 .document-visual {
     height: 325px;
@@ -488,8 +482,6 @@ button {
     color: #169c6b;
     font-size: 10px;
 }
-
-/* Login card */
 
 .login-section {
     width: 100%;
@@ -693,7 +685,6 @@ button {
     background: white;
 }
 
-/* Responsive layout */
 
 @media (max-width: 1050px) {
     .sidebar {
@@ -815,7 +806,6 @@ button {
     line-height: 1.6;
 }
 
-/* Database registration form */
 
 .admin-page {
     width: 100%;
@@ -858,9 +848,6 @@ button {
     font-size: 12px;
 }
 
-/* ==============================
-   DATABASE REGISTRATION PAGE
-============================== */
 
 #databasesPage {
     width: 100%;
@@ -891,7 +878,6 @@ button {
     line-height: 1.5;
 }
 
-/* Form groups */
 
 #databasesPage .form-group {
     display: flex;
@@ -922,8 +908,6 @@ button {
     box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
 }
 
-/* Test and Save button */
-
 #databasesPage .submit-button {
     width: 100%;
     padding: 13px;
@@ -949,7 +933,6 @@ button {
     text-align: center;
 }
 
-/* Logout button styling */
 .logout-btn {
     transition: background-color 0.2s ease, color 0.2s ease;
 }
@@ -1103,9 +1086,6 @@ button {
     min-height: 20px;
 }
 
-/* ========================================================
-   USER DASHBOARD - FIXED QUESTION INPUT & SCROLLABLE CHAT
-   ======================================================== */
 
 #workspaceSection {
     position: relative;
@@ -1119,7 +1099,6 @@ button {
     margin: 0 auto;
 }
 
-/* Collapsible Upload Card */
 .workspace-upload-details {
     margin-bottom: 20px;
     border-radius: 14px;
@@ -1179,7 +1158,6 @@ button {
     margin: 0 0 16px 0;
 }
 
-/* Main Q&A Layout */
 .workspace-qa-layout {
     display: flex;
     flex-direction: column;
@@ -1193,7 +1171,6 @@ button {
     position: relative;
 }
 
-/* Top Controls Header */
 .qa-header-bar {
     padding: 18px 24px;
     border-bottom: 1px solid #f1f5f9;
@@ -1266,7 +1243,6 @@ button {
     box-shadow: 0 0 0 3px rgba(53, 104, 232, 0.15);
 }
 
-/* Independent Scrollable Conversation Area */
 .conversation-scroll-area {
     flex: 1;
     overflow-y: auto;
@@ -1306,7 +1282,6 @@ button {
     margin: 0;
 }
 
-/* Chat thread bubbles */
 .chat-thread {
     display: flex;
     flex-direction: column;
@@ -1382,14 +1357,13 @@ button {
     word-break: break-word;
 }
 
-/* Status message */
+
 .ask-status-message {
     font-size: 13px;
     margin: 6px 0 0 0;
     padding: 0 4px;
 }
 
-/* Fixed Bottom Question Bar */
 .fixed-question-bar {
     position: sticky;
     bottom: 0;
@@ -1477,7 +1451,6 @@ button {
     transform: none;
 }
 
-/* Responsive adjustments */
 @media (max-width: 900px) {
     #workspaceSection {
         padding: 16px;
@@ -1498,8 +1471,6 @@ button {
     }
 }
 
-
-/* Responsive design */
 
 @media (max-width: 768px) {
     #databasesPage {

@@ -582,10 +582,6 @@ def verify_login_otp(
         conn.close()
 
 
-# =========================================================
-# Password Reset Endpoints (Exclusively for Normal Users)
-# =========================================================
-
 def ensure_password_reset_table():
     try:
         conn = get_db_connection()
@@ -616,7 +612,6 @@ def request_password_reset_otp(data: ForgotPasswordRequest):
     cursor = conn.cursor()
 
     try:
-        # Check if user exists and determine their role
         cursor.execute(
             """
             SELECT u.uid, r.role_name
@@ -628,15 +623,11 @@ def request_password_reset_otp(data: ForgotPasswordRequest):
         )
         user = cursor.fetchone()
 
-        # IMPORTANT RESTRICTION: Exclusively for Normal User accounts.
-        # If user does not exist OR is an admin, return generic success message to prevent user enumeration
-        # and strictly prevent Admin password resets through this flow.
         if not user or user[1].lower() == "admin":
             return {
                 "message": "If your email is registered as an eligible user account, a password reset OTP has been sent."
             }
 
-        # Rate limiting: prevent excessive OTP requests (minimum 60s cooldown)
         cursor.execute(
             """
             SELECT created_at
@@ -654,7 +645,6 @@ def request_password_reset_otp(data: ForgotPasswordRequest):
                     detail="Please wait at least 60 seconds before requesting another password reset OTP."
                 )
 
-        # Generate secure random 6-digit OTP
         otp = f"{secrets.randbelow(1_000_000):06d}"
         otp_hash = hashlib.sha256(otp.encode("utf-8")).hexdigest()
         expires_at = datetime.now(timezone.utc) + timedelta(minutes=5)
@@ -678,7 +668,6 @@ def request_password_reset_otp(data: ForgotPasswordRequest):
         )
         conn.commit()
 
-        # Send email via SMTP
         try:
             send_password_reset_otp_email(email, otp)
         except Exception as e:
@@ -736,7 +725,6 @@ def verify_password_reset_otp(data: VerifyResetOTPRequest):
 
         stored_otp_hash, expires_at, attempts = record
 
-        # Max 5 attempts
         if attempts >= 5:
             cursor.execute("DELETE FROM password_reset_otps WHERE email = %s", (email,))
             conn.commit()
@@ -745,7 +733,6 @@ def verify_password_reset_otp(data: VerifyResetOTPRequest):
                 detail="Maximum incorrect OTP attempts exceeded. Please request a new OTP."
             )
 
-        # Expiry check
         if datetime.now(timezone.utc) >= expires_at:
             cursor.execute("DELETE FROM password_reset_otps WHERE email = %s", (email,))
             conn.commit()
@@ -772,9 +759,7 @@ def verify_password_reset_otp(data: VerifyResetOTPRequest):
                 detail=f"Incorrect OTP. {remaining_attempts} attempts remaining."
             )
 
-        # OTP verified! Generate single-use reset token and invalidate the OTP so it cannot be reused
         reset_token = secrets.token_urlsafe(32)
-        # Give 5 minutes from now to finish setting the new password
         token_expires = datetime.now(timezone.utc) + timedelta(minutes=5)
 
         cursor.execute(
@@ -830,7 +815,6 @@ def reset_password(data: ResetPasswordRequest):
     cursor = conn.cursor()
 
     try:
-        # Verify reset token in password_reset_otps
         cursor.execute(
             """
             SELECT reset_token, expires_at
@@ -863,7 +847,6 @@ def reset_password(data: ResetPasswordRequest):
                 detail="Invalid password reset token. Please request a new OTP."
             )
 
-        # Verify user exists and is a Normal User (NOT admin)
         cursor.execute(
             """
             SELECT u.uid, r.role_name
@@ -891,10 +874,8 @@ def reset_password(data: ResetPasswordRequest):
                 detail="Admin password cannot be reset via this flow."
             )
 
-        # Hash new password using bcrypt
         new_hashed_password = hash_password(data.new_password)
 
-        # Update password in PostgreSQL users table
         cursor.execute(
             """
             UPDATE users
@@ -904,10 +885,8 @@ def reset_password(data: ResetPasswordRequest):
             (new_hashed_password, uid)
         )
 
-        # Invalidate password reset token
         cursor.execute("DELETE FROM password_reset_otps WHERE email = %s", (email,))
 
-        # Revoke any existing refresh tokens for security
         cursor.execute("UPDATE refresh_tokens SET revoked = TRUE WHERE uid = %s", (uid,))
 
         conn.commit()
@@ -1059,7 +1038,6 @@ def admin_create_user(
         )
         new_uid = cursor.fetchone()[0]
 
-        # Automatically assign active databases to the new user so they have access
         cursor.execute("SELECT database_id FROM registered_databases WHERE is_active = TRUE")
         active_dbs = cursor.fetchall()
         for db in active_dbs:
@@ -1142,7 +1120,6 @@ def grant_document_access(
     try:
         email = str(data.email).strip().lower()
 
-        # 1. Verify user exists
         cursor.execute("SELECT uid, email FROM users WHERE LOWER(email) = %s", (email,))
         user_row = cursor.fetchone()
         if not user_row:
@@ -1150,7 +1127,6 @@ def grant_document_access(
 
         target_uid = user_row[0]
 
-        # 2. Verify PDF document exists
         cursor.execute("SELECT pdf_id, filename FROM documents WHERE pdf_id = %s", (data.pdf_id,))
         doc_row = cursor.fetchone()
         if not doc_row:
@@ -1158,7 +1134,6 @@ def grant_document_access(
 
         pdf_filename = doc_row[1]
 
-        # 3. Check if access already granted
         cursor.execute(
             "SELECT access_id FROM user_access WHERE pdf_id = %s AND uid = %s",
             (data.pdf_id, target_uid)
@@ -1171,7 +1146,6 @@ def grant_document_access(
                 "already_granted": True
             }
 
-        # 4. Insert access permission into user_access
         cursor.execute(
             """
             INSERT INTO user_access (pdf_id, uid, granted_by, granted_at)
@@ -1471,7 +1445,6 @@ def execute_rag_pipeline(
     cursor = conn.cursor()
 
     try:
-        # Determine database context if database_id is specified
         db_name = None
         if database_id:
             cursor.execute(
@@ -1523,7 +1496,6 @@ def execute_rag_pipeline(
                 }
             pdf_ids_to_search = accessible_pdf_ids
 
-        # 1. Dense Vector Search via Qdrant
         pdf_filter = Filter(
             should=[
                 FieldCondition(
@@ -1566,14 +1538,12 @@ def execute_rag_pipeline(
                 "text": chunk_text
             })
 
-        # 2. Sparse Lexical Search via BM25
         bm25_results = bm25_search(
             question=question,
             pdf_ids=pdf_ids_to_search,
             top_k=20
         )
 
-        # 3. Hybrid Search via Reciprocal Rank Fusion (RRF)
         final_chunks = reciprocal_rank_fusion(
             vector_results=vector_results,
             bm25_results=bm25_results,
@@ -1595,7 +1565,6 @@ def execute_rag_pipeline(
                 "chunks_used": 0
             }
 
-        # 4. Context Assembly
         context_parts = []
         for chunk in final_chunks:
             chunk_text = chunk.get("text", "").strip()
@@ -1620,7 +1589,6 @@ def execute_rag_pipeline(
                 "chunks_used": 0
             }
 
-        # 5. Strictly Grounded LLM Prompt
         prompt = f"""You are DocuMind, an intelligent question-answering assistant.
 
 Your task is to answer the user's question using ONLY the provided document excerpts below.
@@ -1653,7 +1621,6 @@ ANSWER:"""
 
         answer = response["response"].strip()
 
-        # 6. Audit Logging to questions table
         matched_pdf_id = final_chunks[0].get("pdf_id") if final_chunks else None
         try:
             cursor.execute(
@@ -1738,7 +1705,6 @@ def ask_database_endpoint(request: Request, data: AskDatabaseRequest):
             detail="Please select a valid database."
         )
 
-    # Check if target database is the Student / RAG database
     conn = get_db_connection()
     db_row = None
     try:
@@ -1753,7 +1719,6 @@ def ask_database_endpoint(request: Request, data: AskDatabaseRequest):
 
     db_name = (db_row[0] or db_row[1] or "").strip().lower() if db_row else ""
 
-    # When Student or RAG database is selected, route through the RAG pipeline
     if "student" in db_name or db_name == "rag":
         rag_result = execute_rag_pipeline(
             question=question,
@@ -1769,7 +1734,6 @@ def ask_database_endpoint(request: Request, data: AskDatabaseRequest):
             answer=rag_result["answer"]
         )
 
-    # For relational SQL databases (e.g. Netflix), execute the existing Text-to-SQL pipeline
     try:
         result = process_nl2sql(
             database_id=database_id,

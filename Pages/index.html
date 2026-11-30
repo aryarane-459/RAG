@@ -23,13 +23,11 @@
             <div class="sidebar-heading" id="sidebarHeading">WORKSPACE</div>
 
             <nav class="sidebar-nav">
-                <!-- User & General navigation -->
                 <button class="nav-item active" data-page="workspace" id="navWorkspace">
                     <span class="nav-icon">📄</span>
                     <span>Workspace</span>
                 </button>
                 
-                <!-- Admin-only navigation -->
                 <button class="nav-item admin-only" data-page="databases" id="navDatabases" style="display: none;">
                     <span class="nav-icon">🗄️</span>
                     <span>Databases</span>
@@ -273,7 +271,6 @@
 
 <section id="workspaceSection" style="display: none;">
 
-    <!-- Upload Documents Card (Collapsible for Clean Q&A Space) -->
     <details class="workspace-upload-details">
         <summary class="workspace-upload-summary">
             <span class="upload-summary-left">
@@ -308,9 +305,8 @@
         </div>
     </details>
     
-    <!-- Question-Answering Interface with Independent Scrolling & Fixed Bottom Input Bar -->
     <section id="askSection" class="workspace-qa-layout">
-        <!-- Top Controls Bar: Document & Database Selection -->
+
         <div class="qa-header-bar">
             <div class="qa-header-title">
                 <h2>Ask Documents & Data</h2>
@@ -334,7 +330,6 @@
             </div>
         </div>
 
-        <!-- Scrollable Conversation & Answers Area -->
         <div class="conversation-scroll-area" id="conversationArea">
             <div class="qa-empty-state" id="qaEmptyState">
                 <div class="empty-icon">💬</div>
@@ -342,10 +337,8 @@
                 <p>Choose an accessible PDF or registered database above, or ask across all your documents.</p>
             </div>
 
-            <!-- Conversation History Thread -->
             <div class="chat-thread" id="chatThread"></div>
 
-            <!-- Existing answerBox (Kept for compatibility) -->
             <div id="answerBox" style="display: none;" class="answer-card">
                 <div class="answer-header">
                     <span class="answer-badge">Latest Answer</span>
@@ -360,7 +353,6 @@
             <p id="askMessage" role="status" class="ask-status-message"></p>
         </div>
 
-        <!-- Fixed Bottom Question Input Area -->
         <div class="fixed-question-bar">
             <form id="askForm" class="fixed-ask-form">
                 <div class="input-action-wrapper">
@@ -383,12 +375,10 @@
     </section>
 
 </section>
-<!-- ADMIN SECTION -->
 
 <section id="adminSection" style="display: none; padding: 30px;">
 
     
-<!-- DATABASES PAGE -->
 <div id="databasesPage" class="admin-page" style="display: none;">
 
     <div class="login-card">
@@ -485,7 +475,6 @@
 </div>
 
 
-    <!-- CREATE USERS PAGE -->
     <div id="createUsersPage" class="admin-page" style="display: none;">
 
         <div class="login-card">
@@ -528,7 +517,6 @@
     </div>
 
 
-    <!-- GRANT ACCESS PAGE -->
     <div id="grantAccessPage" class="admin-page" style="display: none;">
 
         <div class="login-card">
